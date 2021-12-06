@@ -1,3 +1,11 @@
+libamxs (0.1.0) unstable; urgency=medium
+
+  * Initial version
+  * API documentation generation
+  * Update dependencies in .gitlab-ci.yml
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 06 Dec 2021 14:21:46 +0000
+
 libamxs (0.0.0) unstable; urgency=medium
 
   * Initial implementation
