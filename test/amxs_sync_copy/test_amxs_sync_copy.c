@@ -1,0 +1,347 @@
+/****************************************************************************
+**
+** Copyright (c) 2021 SoftAtHome
+**
+** Redistribution and use in source and binary forms, with or
+** without modification, are permitted provided that the following
+** conditions are met:
+**
+** 1. Redistributions of source code must retain the above copyright
+** notice, this list of conditions and the following disclaimer.
+**
+** 2. Redistributions in binary form must reproduce the above
+** copyright notice, this list of conditions and the following
+** disclaimer in the documentation and/or other materials provided
+** with the distribution.
+**
+** Subject to the terms and conditions of this license, each
+** copyright holder and contributor hereby grants to those receiving
+** rights under this license a perpetual, worldwide, non-exclusive,
+** no-charge, royalty-free, irrevocable (except for failure to
+** satisfy the conditions of this license) patent license to make,
+** have made, use, offer to sell, sell, import, and otherwise
+** transfer this software, where such license applies only to those
+** patent claims, already acquired or hereafter acquired, licensable
+** by such copyright holder or contributor that are necessarily
+** infringed by:
+**
+** (a) their Contribution(s) (the licensed copyrights of copyright
+** holders and non-copyrightable additions of contributors, in
+** source or binary form) alone; or
+**
+** (b) combination of their Contribution(s) with the work of
+** authorship to which such Contribution(s) was added by such
+** copyright holder or contributor, if, at the time the Contribution
+** is added, such addition causes such combination to be necessarily
+** infringed. The patent license shall not apply to any other
+** combinations which include the Contribution.
+**
+** Except as expressly stated above, no rights or licenses from any
+** copyright holder or contributor is granted under this license,
+** whether expressly, by implication, estoppel or otherwise.
+**
+** DISCLAIMER
+**
+** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+** CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+** INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+** MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+** DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR
+** CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+** SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+** LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
+** USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
+** AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+** LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+** ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+** POSSIBILITY OF SUCH DAMAGE.
+**
+****************************************************************************/
+
+#include <stdlib.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <string.h>
+#include <unistd.h>
+#include <setjmp.h>
+#include <cmocka.h>
+
+#include <amxc/amxc_variant.h>
+#include <amxc/amxc_htable.h>
+#include <amxc/amxc_lqueue.h>
+
+#include <amxp/amxp_signal.h>
+#include <amxp/amxp_slot.h>
+
+#include <amxd/amxd_dm.h>
+
+#include <amxs/amxs.h>
+
+#include <amxc/amxc_macros.h>
+
+#include "test_amxs_sync_copy.h"
+#include "dummy_be.h"
+
+static amxb_bus_ctx_t* bus_ctx = NULL;
+
+static void handle_events(void) {
+    while(amxp_signal_read() == 0) {
+    }
+}
+
+int test_amxs_sync_setup(UNUSED void** state) {
+    assert_int_equal(test_register_dummy_be(), 0);
+    assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
+    assert_int_equal(test_load_dummy_remote("a.odl"), 0);
+    assert_int_equal(test_load_dummy_remote("b.odl"), 0);
+
+    return 0;
+}
+
+int test_amxs_sync_teardown(UNUSED void** state) {
+    amxb_disconnect(bus_ctx);
+    amxb_free(&bus_ctx);
+    assert_int_equal(test_unregister_dummy_be(), 0);
+
+    return 0;
+}
+
+
+void test_amxs_sync_copy_param(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.param_A", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B");
+
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_new_copy_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 2);
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B", 0, &data_b, 5), 0);
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 1234);
+    assert_int_equal(amxb_set(bus_ctx, "A.", &data_a, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}
+
+void test_amxs_sync_copy_object(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.object_A.param_A", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.object_B.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.object_A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.object_B.'.param_B");
+
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_new_copy(&obj, "object_A.", "object_B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_copy_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 4);
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.object_B.param_B", 0, &data_b, 5), 0);
+    ptr_b = GETP_ARG(&data_b, "0.'B.object_B.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, &data_a, "param_A", "Updated string");
+    assert_int_equal(amxb_set(bus_ctx, "A.object_A.", &data_a, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.object_B.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.object_A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.object_B.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}
+
+void test_amxs_sync_copy_template_object(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template.1.param_A", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.1.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
+
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    handle_events();
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_new_copy(&obj, "A_template.", "B_template.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_copy_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 4);
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template.2.param_A", 0, &data_a, 5), 0);
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.2.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.2.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.2.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 1234);
+    assert_int_equal(amxb_set(bus_ctx, "A.A_template.1.", &data_a, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.1.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    assert_int_equal(amxb_add(bus_ctx, "A.A_template.", 3, NULL, NULL, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_a);
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template.3.param_A", 0, &data_a, 5), 0);
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.3.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.3.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.3.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    assert_int_equal(amxb_del(bus_ctx, "A.A_template.", 3, NULL, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template.3.", 0, &data_b, 5), 0);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}
+
+void test_amxs_sync_copy_instance_object(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template.1.param_A", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.1.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
+
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    handle_events();
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_new_copy(&obj, "A_template.1.", "B_template.1.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_copy_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 2);
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 1234);
+    assert_int_equal(amxb_set(bus_ctx, "A.A_template.1.", &data_a, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.1.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}

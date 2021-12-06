@@ -1,0 +1,7 @@
+**/output/*
+**/run_test
+*.swp
+*.out
+tags
+libamxs-*.*
+libamxs_*.*
