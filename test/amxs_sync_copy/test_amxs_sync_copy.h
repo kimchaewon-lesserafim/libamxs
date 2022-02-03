@@ -64,6 +64,7 @@
 int test_amxs_sync_setup(void** state);
 int test_amxs_sync_teardown(void** state);
 void test_amxs_sync_copy_param(void** state);
+void test_amxs_sync_copy_same_param(void** state);
 void test_amxs_sync_copy_object(void** state);
 void test_amxs_sync_copy_template_object(void** state);
 void test_amxs_sync_copy_instance_object(void** state);

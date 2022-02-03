@@ -271,6 +271,7 @@ char* amxs_sync_entry_get_regex_path(const amxs_sync_entry_t* const entry,
 
     when_null(entry, exit);
     amxc_string_init(&str, 0);
+    amxc_string_set(&str, "$");
 
     while(tmp != NULL) {
         const char* name = amxs_sync_entry_get_name(tmp, direction);
@@ -286,6 +287,7 @@ char* amxs_sync_entry_get_regex_path(const amxs_sync_entry_t* const entry,
         amxd_path_clean(&path);
         tmp = amxs_sync_entry_get_parent(tmp);
     }
+    amxc_string_prependf(&str, "%s", "^");
 
     path_str = amxc_string_take_buffer(&str);
 

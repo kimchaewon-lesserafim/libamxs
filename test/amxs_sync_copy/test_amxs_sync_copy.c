@@ -106,7 +106,6 @@ int test_amxs_sync_teardown(UNUSED void** state) {
     return 0;
 }
 
-
 void test_amxs_sync_copy_param(UNUSED void** state) {
     amxs_sync_ctx_t* ctx = NULL;
     amxc_var_t data_a;
@@ -148,6 +147,66 @@ void test_amxs_sync_copy_param(UNUSED void** state) {
     assert_int_equal(amxb_get(bus_ctx, "B.param_B", 0, &data_b, 5), 0);
     ptr_a = GETP_ARG(&data_a, "0.'A.'.param_A");
     ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}
+
+void test_amxs_sync_copy_same_param(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.", 3, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.", 3, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B");
+
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    ptr_a = GETP_ARG(&data_a, "0.'A.object_A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.object_B.'.param_B");
+
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_new_copy_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_new_copy(&obj, "object_A.", "object_B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_copy_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 6);
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.object_B.param_B", 0, &data_b, 5), 0);
+    ptr_b = GETP_ARG(&data_b, "0.'B.object_B.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, &data_a, "param_A", "Updated string");
+    assert_int_equal(amxb_set(bus_ctx, "A.object_A.", &data_a, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.object_B.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.object_A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.object_B.'.param_B");
     assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
     assert_int_equal(ret, 0);
 
