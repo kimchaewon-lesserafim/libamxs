@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.5 - 2022-02-03(17:53:56 +0000)
+
+### Fixes
+
+- Too much callbacks are called when multiple parameters with the same name are synced
+- memory leak in amxs_sync_entry_build_opposite_path_entry
+
 ## Release v0.1.4 - 2022-01-25(10:55:06 +0000)
 
 ### Changes
