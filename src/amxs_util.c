@@ -198,27 +198,25 @@ static int amxs_sync_entry_build_opposite_path_entry(const amxs_sync_entry_t* co
     const char* name = amxs_sync_entry_get_name(entry, direction);
     if(strcmp(name, last) == 0) {
         amxc_string_prependf(path_str, "%s", amxs_sync_entry_get_opposite_name(entry, direction));
-        free(last);
     } else if(strstr(name, last) != NULL) {
         amxc_string_set(&str, last);
-        free(last);
         do {
+            free(last);
             last = amxd_path_get_last(path, true);
             when_null(last, exit);
             amxc_string_prependf(&str, "%s", last);
-            free(last);
         } while(strcmp(amxc_string_get(&str, 0), name) != 0);
         amxc_string_prependf(path_str, "%s", amxs_sync_entry_get_opposite_name(entry, direction));
     } else if(last != ptr) {
         index = amxs_sync_entry_get_opposite_index(entry, direction, index);
         amxc_string_prependf(path_str, "%u.", index);
-        free(last);
         amxs_sync_entry_build_opposite_path_entry(entry, direction, path, path_str);
     }
 
     ret = 0;
 
 exit:
+    free(last);
     amxc_string_clean(&str);
     return ret;
 }
