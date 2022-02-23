@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.9 - 2022-02-23(14:14:20 +0000)
+
+### Fixes
+
+- Use correct logic to determine if an instance exists
+
 ## Release v0.1.8 - 2022-02-15(17:30:02 +0000)
 
 ### Changes

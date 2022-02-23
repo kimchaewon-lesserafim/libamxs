@@ -1,3 +1,9 @@
+libamxs (0.1.9) unstable; urgency=medium
+
+  * Use correct logic to determine if an instance exists
+
+ -- Johan JACOBS <johan.jacobs_ext@softathome.com>  Wed, 23 Feb 2022 14:14:20 +0000
+
 libamxs (0.1.8) unstable; urgency=medium
 
   * Update dependencies in .gitlab-ci.yml
