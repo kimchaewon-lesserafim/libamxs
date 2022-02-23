@@ -451,7 +451,8 @@ amxs_status_t amxs_sync_object_copy_action_cb(const amxs_sync_entry_t* entry,
         amxc_string_t str;
         amxc_string_init(&str, 0);
         amxc_string_setf(&str, "%s%u.", path, index);
-        if(amxb_get(bus_ctx, amxc_string_get(&str, 0), 0, &ret, 5) == 0) {
+        if((amxb_get(bus_ctx, amxc_string_get(&str, 0), 0, &ret, 5) == 0) &&
+           (GETP_ARG(&ret, "0.0") != NULL)) {
             if(amxb_set(bus_ctx, amxc_string_get(&str, 0), params, &ret, 5) == 0) {
                 status = amxs_status_ok;
             }

@@ -136,6 +136,18 @@ static int amxb_dummy_invoke(UNUSED void* const ctx,
     amxd_object_t* obj = amxd_dm_findf(&remote_dm, invoke_ctx->object);
     rv = amxd_object_invoke_function(obj, invoke_ctx->method, args, return_value);
 
+    if((strcmp(invoke_ctx->method, "_get") == 0) && (rv != 0)) {
+        amxc_string_t full_path;
+        const char* search_path = GETP_CHAR(args, "rel_path");
+        amxc_string_init(&full_path, 0);
+        amxc_string_setf(&full_path, "%s%s", invoke_ctx->object, search_path == NULL ? "" : search_path);
+        if(amxd_object_is_supported(amxd_dm_get_root(&remote_dm), amxc_string_get(&full_path, 0))) {
+            amxc_var_set_type(return_value, AMXC_VAR_ID_HTABLE);
+            rv = amxd_status_ok;
+        }
+        amxc_string_clean(&full_path);
+    }
+
     amxc_var_clean(&empty_args);
     return rv;
 }
@@ -216,13 +228,13 @@ static amxb_be_funcs_t amxb_dummy_impl = {
     .size = sizeof(amxb_be_funcs_t),
 };
 
-static amxb_version_t sup_min_libversion = {
+static amxb_version_t sup_min_lib_version = {
     .major = 2,
     .minor = 0,
     .build = -1
 };
 
-static amxb_version_t sup_max_libversion = {
+static amxb_version_t sup_max_lib_version = {
     .major = 2,
     .minor = -1,
     .build = -1
@@ -235,8 +247,8 @@ static amxb_version_t dummy_be_version = {
 };
 
 amxb_be_info_t amxb_dummy_be_info = {
-    .min_supported = &sup_min_libversion,
-    .max_supported = &sup_max_libversion,
+    .min_supported = &sup_min_lib_version,
+    .max_supported = &sup_max_lib_version,
     .be_version = &dummy_be_version,
     .name = "dummy",
     .description = "AMXB Dummy Backend for testing",

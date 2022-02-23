@@ -342,7 +342,8 @@ void test_amxs_sync_copy_template_object(UNUSED void** state) {
     assert_int_equal(amxb_del(bus_ctx, "A.A_template.", 3, NULL, &data_a, 5), 0);
     handle_events();
     amxc_var_clean(&data_b);
-    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template.3.", 0, &data_b, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.3.", 0, &data_b, 5), 0);
+    assert_null(GETP_ARG(&data_b, "0.0"));
 
     amxs_sync_ctx_stop_sync(ctx);
     amxs_sync_ctx_delete(&ctx);
