@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.40 - 2022-11-03(13:43:26 +0000)
+
+### Changes
+
+- Reduce the amount of amxb calls for copy parameters
+- Update dependencies in .gitlab-ci.yml
+
 ## Release v0.1.39 - 2022-10-24(11:36:46 +0000)
 
 ### Changes
