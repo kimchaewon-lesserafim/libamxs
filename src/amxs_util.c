@@ -97,6 +97,19 @@ exit:
     return ret;
 }
 
+bool amxs_sync_entry_is_batch_param(const amxs_sync_entry_t* const entry) {
+    bool ret = false;
+
+    when_null(entry, exit);
+    when_false(entry->type == amxs_sync_type_param, exit);
+    when_true((entry->attributes & AMXS_SYNC_PARAM_BATCH) == 0, exit);
+
+    ret = true;
+
+exit:
+    return ret;
+}
+
 const char* amxs_sync_entry_get_name(const amxs_sync_entry_t* const entry,
                                      amxs_sync_direction_t direction) {
     const char* name = NULL;
@@ -134,6 +147,8 @@ amxs_sync_ctx_t* amxs_sync_entry_get_ctx(const amxs_sync_entry_t* const entry) {
     amxs_sync_ctx_t* ctx = NULL;
     amxs_sync_entry_t* tmp = NULL;
     when_null(entry, exit);
+
+    when_true_status(entry->type == amxs_sync_type_ctx, exit, ctx = (amxs_sync_ctx_t*) entry);
 
     tmp = amxs_sync_entry_get_parent(entry);
     while(tmp != NULL && tmp->type != amxs_sync_type_ctx) {
@@ -306,6 +321,29 @@ exit:
     return path;
 }
 
+amxs_status_t amxs_sync_entry_get_batch_params(const amxs_sync_entry_t* const entry,
+                                               amxc_var_t* params,
+                                               amxs_sync_direction_t direction) {
+    amxs_status_t status = amxs_status_invalid_arg;
+
+    when_null(entry, exit);
+    when_null(params, exit);
+    when_true_status(entry->type == amxs_sync_type_param, exit, status = amxs_status_invalid_type);
+
+    amxc_llist_iterate(it, &entry->entries) {
+        amxs_sync_entry_t* child = amxc_llist_it_get_data(it, amxs_sync_entry_t, it);
+        if(!amxs_sync_entry_is_batch_param(child)) {
+            continue;
+        }
+        amxc_var_add(cstring_t, params, direction == amxs_sync_a_to_b ? child->a : child->b);
+    }
+
+    status = amxs_status_ok;
+
+exit:
+    return status;
+}
+
 amxs_status_t amxs_sync_param_copy_trans_cb(const amxs_sync_entry_t* entry,
                                             amxs_sync_direction_t direction,
                                             const amxc_var_t* input,
@@ -340,6 +378,60 @@ amxs_status_t amxs_sync_param_copy_trans_cb(const amxs_sync_entry_t* entry,
     }
 
     opposite_path = amxs_sync_entry_get_opposite_parent_path(entry, direction, path);
+    when_str_empty(opposite_path, exit);
+    amxc_var_add_key(cstring_t, output, "path", opposite_path);
+
+    status = amxs_status_ok;
+
+exit:
+    free(opposite_path);
+    return status;
+}
+
+amxs_status_t amxs_sync_batch_param_copy_trans_cb(const amxs_sync_entry_t* entry,
+                                                  amxs_sync_direction_t direction,
+                                                  const amxc_var_t* input,
+                                                  amxc_var_t* output,
+                                                  UNUSED void* priv) {
+    amxs_status_t status = amxs_status_unknown_error;
+    amxc_var_t* params = GET_ARG(input, "parameters");
+    amxc_var_t* output_params = NULL;
+    const char* path = GET_CHAR(input, "path");
+    const char* notification = GET_CHAR(input, "notification");
+    const char* entry_name = amxs_sync_entry_get_name(entry, direction);
+    char* opposite_path = NULL;
+
+    when_null(params, exit);
+    when_str_empty(path, exit);
+    when_str_empty(entry_name, exit);
+    when_str_empty(notification, exit);
+
+    amxc_var_set_type(output, AMXC_VAR_ID_HTABLE);
+    output_params = amxc_var_add_key(amxc_htable_t, output, "parameters", NULL);
+
+    amxc_llist_iterate(it, &entry->entries) {
+        amxs_sync_entry_t* child = amxc_llist_it_get_data(it, amxs_sync_entry_t, it);
+        amxc_var_t* param = NULL;
+        amxc_var_t* new_param = NULL;
+
+        if(!amxs_sync_entry_is_batch_param(child)) {
+            continue;
+        }
+
+        param = GETP_ARG(params, amxs_sync_entry_get_name(child, direction));
+        if(param == NULL) {
+            continue;
+        }
+
+        new_param = amxc_var_add_new_key(output_params, amxs_sync_entry_get_opposite_name(child, direction));
+        if(strcmp(notification, "sync:init-batch-param") == 0) {
+            amxc_var_copy(new_param, param);
+        } else {
+            amxc_var_copy(new_param, GETP_ARG(param, "to"));
+        }
+    }
+
+    opposite_path = amxs_sync_entry_get_opposite_path(entry, direction, path);
     when_str_empty(opposite_path, exit);
     amxc_var_add_key(cstring_t, output, "path", opposite_path);
 

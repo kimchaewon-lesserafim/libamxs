@@ -259,7 +259,7 @@ amxs_status_t amxs_sync_object_add_new_param(amxs_sync_object_t* object,
    If the object attributes are more strict than those of the parameter, the parameter attributes
    will be updated to match those of the object.
 
-   Uses default translation @ref amxs_sync_param_copy_trans_cb and action @ref amxs_sync_param_copy_action_cb
+   Uses default translation @ref amxs_sync_batch_param_copy_trans_cb and action @ref amxs_sync_param_copy_action_cb
    callbacks.
 
    @param object Pointer to a synchronization object.

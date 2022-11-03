@@ -87,22 +87,25 @@
 
 static void amxs_callback(amxs_sync_direction_t direction,
                           const amxc_var_t* const data,
-                          void* const priv) {
+                          void* const priv,
+                          bool batch) {
     amxs_status_t status = amxs_status_unknown_error;
     amxs_sync_entry_t* entry = (amxs_sync_entry_t*) priv;
     amxc_var_t trans_data;
+    amxs_translation_cb_t trans_cb = batch ? amxs_sync_batch_param_copy_trans_cb : entry->translation_cb;
+    amxs_action_cb_t action_cb = batch ? amxs_sync_param_copy_action_cb : entry->action_cb;
 
     amxc_var_init(&trans_data);
 
-    if(entry->translation_cb != NULL) {
-        status = entry->translation_cb(entry, direction, data, &trans_data, entry->priv);
+    if(trans_cb != NULL) {
+        status = trans_cb(entry, direction, data, &trans_data, entry->priv);
         when_failed(status, exit);
     } else {
         amxc_var_copy(&trans_data, data);
     }
 
-    if(entry->action_cb != NULL) {
-        status = entry->action_cb(entry, direction, &trans_data, entry->priv);
+    if(action_cb != NULL) {
+        status = action_cb(entry, direction, &trans_data, entry->priv);
         when_failed(status, exit);
     }
 
@@ -113,20 +116,72 @@ exit:
 static void amxs_callback_a(UNUSED const char* const sig_name,
                             const amxc_var_t* const data,
                             void* const priv) {
-    amxs_callback(amxs_sync_a_to_b, data, priv);
+    amxs_callback(amxs_sync_a_to_b, data, priv, false);
 }
 
 static void amxs_callback_b(UNUSED const char* const sig_name,
                             const amxc_var_t* const data,
                             void* const priv) {
-    amxs_callback(amxs_sync_b_to_a, data, priv);
+    amxs_callback(amxs_sync_b_to_a, data, priv, false);
 }
 
+static void amxs_batch_callback_a(UNUSED const char* const sig_name,
+                                  const amxc_var_t* const data,
+                                  void* const priv) {
+    amxs_callback(amxs_sync_a_to_b, data, priv, true);
+}
 
+static void amxs_batch_callback_b(UNUSED const char* const sig_name,
+                                  const amxc_var_t* const data,
+                                  void* const priv) {
+    amxs_callback(amxs_sync_b_to_a, data, priv, true);
+}
 
 static amxs_status_t amxs_subscribe_child_entries(amxs_sync_ctx_t* ctx,
                                                   amxs_sync_entry_t* entry,
                                                   amxs_sync_direction_t direction);
+
+static amxs_status_t amxs_subscribe_batch_params(amxs_sync_ctx_t* ctx,
+                                                 amxs_sync_entry_t* entry,
+                                                 amxs_sync_direction_t direction) {
+    amxs_status_t status = amxs_status_unknown_error;
+    const char* object = amxs_sync_entry_get_name(ctx, direction);
+    amxb_bus_ctx_t* bus_ctx = amxs_sync_ctx_get_bus_ctx(ctx, direction);
+    amxp_slot_fn_t fn = direction == amxs_sync_a_to_b ? amxs_batch_callback_a : amxs_batch_callback_b;
+    amxc_var_t params;
+    amxb_subscription_t* sub = NULL;
+    char* path = NULL;
+    amxc_string_t str;
+    int ret = -1;
+
+    amxc_var_init(&params);
+    amxc_var_set_type(&params, AMXC_VAR_ID_LIST);
+    amxc_string_init(&str, 0);
+
+    status = amxs_sync_entry_get_batch_params(entry, &params, direction);
+    when_failed(status, exit);
+    when_null_status(amxc_var_get_first(&params), exit, status = amxs_status_ok);
+
+    path = amxs_sync_entry_get_regex_path(entry, direction);
+    when_str_empty(path, exit);
+
+    amxc_string_setf(&str, "notification matches 'dm:object-changed' && path matches '%s' && (", path);
+    amxc_var_for_each(var, &params) {
+        amxc_string_appendf(&str, " contains('parameters.%s') ||", GET_CHAR(var, NULL));
+    }
+    amxc_string_remove_at(&str, amxc_string_text_length(&str) - 3, 3);
+    amxc_string_append(&str, ")", 1);
+
+    ret = amxb_subscription_new(&sub, bus_ctx, object, amxc_string_get(&str, 0), fn, entry);
+    when_failed(ret, exit);
+    amxc_llist_append(&ctx->subscriptions, &sub->it);
+
+exit:
+    amxc_var_clean(&params);
+    free(path);
+    amxc_string_clean(&str);
+    return status;
+}
 
 static amxs_status_t amxs_subscribe(amxs_sync_ctx_t* ctx,
                                     amxs_sync_entry_t* entry,
@@ -145,7 +200,11 @@ static amxs_status_t amxs_subscribe(amxs_sync_ctx_t* ctx,
     amxd_path_init(&p, name);
     amxc_string_init(&str, 0);
 
-    if(entry->type == amxs_sync_type_param) {
+    switch(entry->type) {
+    case amxs_sync_type_param:
+        if(amxs_sync_entry_is_batch_param(entry)) {
+            break;
+        }
         amxc_string_setf(&str, "notification == 'dm:object-changed' && contains('parameters.%s')", name);
         path = amxs_sync_entry_get_regex_parent_path(entry, direction);
         when_str_empty(path, exit);
@@ -153,16 +212,28 @@ static amxs_status_t amxs_subscribe(amxs_sync_ctx_t* ctx,
         ret = amxb_subscription_new(&sub, bus_ctx, object, amxc_string_get(&str, 0), fn, entry);
         when_failed(ret, exit);
         amxc_llist_append(&ctx->subscriptions, &sub->it);
-    } else {
-        if(!amxd_path_is_instance_path(&p)) {
-            path = amxs_sync_entry_get_regex_path(entry, direction);
-            when_str_empty(path, exit);
-            amxc_string_setf(&str, "notification matches 'dm:instance-*' && path matches '%s'", path);
-            ret = amxb_subscription_new(&sub, bus_ctx, object, amxc_string_get(&str, 0), fn, entry);
-            when_failed(ret, exit);
-            amxc_llist_append(&ctx->subscriptions, &sub->it);
+        break;
+    case amxs_sync_type_object:
+        if(amxd_path_is_instance_path(&p)) {
+            amxs_subscribe_batch_params(ctx, entry, direction);
+            amxs_subscribe_child_entries(ctx, entry, direction);
+            break;
         }
+        path = amxs_sync_entry_get_regex_path(entry, direction);
+        when_str_empty(path, exit);
+        amxc_string_setf(&str, "notification matches 'dm:instance-*' && path matches '%s'", path);
+        ret = amxb_subscription_new(&sub, bus_ctx, object, amxc_string_get(&str, 0), fn, entry);
+        when_failed(ret, exit);
+        amxc_llist_append(&ctx->subscriptions, &sub->it);
+        amxs_subscribe_batch_params(ctx, entry, direction);
         amxs_subscribe_child_entries(ctx, entry, direction);
+        break;
+    case amxs_sync_type_ctx:
+        amxs_subscribe_batch_params(ctx, entry, direction);
+        amxs_subscribe_child_entries(ctx, entry, direction);
+        break;
+    default:
+        break;
     }
 
     status = amxs_status_ok;
@@ -258,6 +329,41 @@ static amxs_status_t amxs_initial_sync_child_entries(amxs_sync_entry_t* entry,
                                                      const amxc_var_t* const data_a,
                                                      const amxc_var_t* const data_b);
 
+static void amxs_var_fill_initial_batch_param_data(const char* object,
+                                                   amxc_var_t* init_data,
+                                                   const amxc_var_t* data) {
+    amxc_var_t* params = NULL;
+
+    amxc_var_set_type(init_data, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, init_data, "path", object);
+    amxc_var_add_key(cstring_t, init_data, "notification", "sync:init-batch-param");
+    params = amxc_var_add_new_key(init_data, "parameters");
+    amxc_var_set_type(params, AMXC_VAR_ID_HTABLE);
+    amxc_var_copy(params, data);
+}
+
+static amxs_status_t amxs_initial_sync_batch_params(UNUSED amxs_sync_entry_t* entry,
+                                                    UNUSED const char* const object,
+                                                    UNUSED amxs_sync_direction_t direction,
+                                                    UNUSED const amxc_var_t* const data) {
+    amxs_status_t status = amxs_status_unknown_error;
+    amxc_var_t init_data;
+    amxc_var_t* var = GET_ARG(data, object);
+
+    amxc_var_init(&init_data);
+
+    when_null_status(var, exit, status = amxs_status_object_not_found);
+
+    amxs_var_fill_initial_batch_param_data(object, &init_data, var);
+    amxs_callback(direction, &init_data, entry, true);
+
+    status = amxs_status_ok;
+
+exit:
+    amxc_var_clean(&init_data);
+    return status;
+}
+
 static amxs_status_t amxs_initial_sync_object(amxs_sync_entry_t* entry,
                                               const char* const object,
                                               amxs_sync_direction_t direction,
@@ -278,13 +384,21 @@ static amxs_status_t amxs_initial_sync_object(amxs_sync_entry_t* entry,
     amxc_string_setf(&str, "%s[0-9]+[.]$", object);
     when_failed(amxs_var_find_keys_regex(data, &list, amxc_string_get(&str, 0)), exit);
 
+    // This only lists instance objects
     amxc_llist_for_each(it, &list) {
         const char* instance = amxc_string_get(amxc_llist_it_get_data(it, amxc_string_t, it), 0);
 
         amxs_var_fill_initial_instance_data(object, instance, &init_data, data);
-        amxs_callback(direction, &init_data, entry);
+        amxs_callback(direction, &init_data, entry, false);
 
         status = amxs_initial_sync_child_entries(entry, instance, direction, data_a, data_b);
+        when_failed(status, exit);
+    }
+
+    // find variant with the exact object name
+    // this will match in case the object is an instance or a non template object
+    if(amxc_var_get_pathf(data, AMXC_VAR_FLAG_DEFAULT, "'%s'", object) != NULL) {
+        status = amxs_initial_sync_batch_params(entry, object, direction, data);
         when_failed(status, exit);
     }
 
@@ -311,13 +425,14 @@ static amxs_status_t amxs_initial_sync_param(amxs_sync_entry_t* entry,
 
     amxc_var_init(&init_data);
 
+    when_true_status(amxs_sync_entry_is_batch_param(entry), exit, status = amxs_status_ok);
     when_null_status(var, exit, status = amxs_status_object_not_found);
 
     var = GET_ARG(var, param);
     when_null_status(var, exit, status = amxs_status_ok);
 
     amxs_var_fill_initial_param_data(object, param, &init_data, var);
-    amxs_callback(direction, &init_data, entry);
+    amxs_callback(direction, &init_data, entry, false);
 
     status = amxs_status_ok;
 
@@ -353,6 +468,8 @@ static amxs_status_t amxs_initial_sync_entry(amxs_sync_entry_t* entry,
     switch(entry->type) {
     case amxs_sync_type_ctx:
         when_null_status(GET_ARG(data, name), exit, status = amxs_status_object_not_found);
+        status = amxs_initial_sync_batch_params(entry, name, direction, data);
+        when_failed(status, exit);
         status = amxs_initial_sync_child_entries(entry, name, direction, data_a, data_b);
         break;
     case amxs_sync_type_object:
@@ -485,12 +602,12 @@ amxs_status_t amxs_sync_ctx_start_sync(amxs_sync_ctx_t* ctx) {
     }
 
     if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {
-        status = amxs_subscribe_child_entries(ctx, ctx, amxs_sync_a_to_b);
+        status = amxs_subscribe(ctx, ctx, amxs_sync_a_to_b);
         when_failed(status, cleanup_subs);
     }
 
     if((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {
-        status = amxs_subscribe_child_entries(ctx, ctx, amxs_sync_b_to_a);
+        status = amxs_subscribe(ctx, ctx, amxs_sync_b_to_a);
         when_failed(status, cleanup_subs);
     }
 
@@ -558,9 +675,9 @@ amxs_status_t amxs_sync_ctx_add_new_copy_param(amxs_sync_ctx_t* ctx,
     return amxs_sync_ctx_add_new_param(ctx,
                                        param_a,
                                        param_b,
-                                       attributes,
-                                       amxs_sync_param_copy_trans_cb,
-                                       amxs_sync_param_copy_action_cb,
+                                       attributes | AMXS_SYNC_PARAM_BATCH,
+                                       NULL,
+                                       NULL,
                                        NULL);
 }
 

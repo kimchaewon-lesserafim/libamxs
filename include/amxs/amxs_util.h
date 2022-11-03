@@ -79,6 +79,8 @@ extern "C"
 bool amxs_sync_entry_direction_allowed(const amxs_sync_entry_t* entry,
                                        amxs_sync_direction_t direction);
 
+bool amxs_sync_entry_is_batch_param(const amxs_sync_entry_t* const entry);
+
 const char* amxs_sync_entry_get_name(const amxs_sync_entry_t* entry,
                                      amxs_sync_direction_t direction);
 
@@ -113,34 +115,58 @@ char* amxs_sync_entry_get_regex_path(const amxs_sync_entry_t* const entry,
 char* amxs_sync_entry_get_regex_parent_path(const amxs_sync_entry_t* const entry,
                                             amxs_sync_direction_t direction);
 
+amxs_status_t amxs_sync_entry_get_batch_params(const amxs_sync_entry_t* const entry,
+                                               amxc_var_t* params,
+                                               amxs_sync_direction_t direction);
+
 /**
    @ingroup amxs_sync_utils
    @brief
+   Translates data from a dm:object-changed event to data suited for an amxb_set call for a single parameter.
 
-   @param entry
-   @param direction
-   @param input
-   @param output
-   @param priv
+   @param entry Pointer to the synchronization entry for which the callback is triggered.
+   @param direction Direction in which the synchronization is triggered.
+   @param input Variant containing the incoming event data.
+   @param output Variant to store the converted data, this data will be passed to the action callback.
+   @param priv Pointer to user data which was given when the entry was created.
 
-   @return
+   @return amxs_status_ok when the parameter data is translated successfully.
  */
 amxs_status_t amxs_sync_param_copy_trans_cb(const amxs_sync_entry_t* entry,
                                             amxs_sync_direction_t direction,
                                             const amxc_var_t* input,
                                             amxc_var_t* output,
                                             void* priv);
-
 /**
    @ingroup amxs_sync_utils
    @brief
+   Translates data from a dm:object-changed event to data suited for an amxb_set call
+   for all parameters in the event that are marked as batch copy parameters.
 
-   @param entry
-   @param direction
-   @param data
-   @param priv
+   @param entry Pointer to the synchronization entry for which the callback is triggered.
+   @param direction Direction in which the synchronization is triggered.
+   @param input Variant containing the incoming event data.
+   @param output Variant to store the converted data, this data will be passed to the action callback.
+   @param priv Pointer to user data which was given when the entry was created.
 
-   @return
+   @return amxs_status_ok when the parameter data is translated successfully.
+ */
+amxs_status_t amxs_sync_batch_param_copy_trans_cb(const amxs_sync_entry_t* entry,
+                                                  amxs_sync_direction_t direction,
+                                                  const amxc_var_t* input,
+                                                  amxc_var_t* output,
+                                                  void* priv);
+/**
+   @ingroup amxs_sync_utils
+   @brief
+   Sets the new parameter value using an amxb_set call.
+
+   @param entry Pointer to the synchronization entry for which the callback is triggered.
+   @param direction Direction in which the synchronization is triggered.
+   @param data Variant containing the parameter data to be set.
+   @param priv Pointer to user data which was given when the entry was created.
+
+   @return amxs_status_ok when the value has been set successfully.
  */
 amxs_status_t amxs_sync_param_copy_action_cb(const amxs_sync_entry_t* entry,
                                              amxs_sync_direction_t direction,
@@ -150,14 +176,16 @@ amxs_status_t amxs_sync_param_copy_action_cb(const amxs_sync_entry_t* entry,
 /**
    @ingroup amxs_sync_utils
    @brief
+   Translates data from a dm:instance-added or dm:instance-removed event to data suited for
+   an amxb call for this instance and all it's parameters.
 
-   @param entry
-   @param direction
-   @param input
-   @param output
-   @param priv
+   @param entry Pointer to the synchronization entry for which the callback is triggered.
+   @param direction Direction in which the synchronization is triggered.
+   @param input Variant containing the incoming event data.
+   @param output Variant to store the converted data, this data will be passed to the action callback.
+   @param priv Pointer to user data which was given when the entry was created.
 
-   @return
+   @return amxs_status_ok when all data is translated successfully.
  */
 amxs_status_t amxs_sync_object_copy_trans_cb(const amxs_sync_entry_t* entry,
                                              amxs_sync_direction_t direction,
@@ -168,13 +196,14 @@ amxs_status_t amxs_sync_object_copy_trans_cb(const amxs_sync_entry_t* entry,
 /**
    @ingroup amxs_sync_utils
    @brief
+   Adds, removes or updates an object with the given data using an amxb call.
 
-   @param entry
-   @param direction
-   @param data
-   @param priv
+   @param entry Pointer to the synchronization entry for which the callback is triggered.
+   @param direction Direction in which the synchronization is triggered.
+   @param data Variant containing the object data to be updated.
+   @param priv Pointer to user data which was given when the entry was created.
 
-   @return
+   @return amxs_status_ok when the object has been updated successfully.
  */
 amxs_status_t amxs_sync_object_copy_action_cb(const amxs_sync_entry_t* entry,
                                               amxs_sync_direction_t direction,

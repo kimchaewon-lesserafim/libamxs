@@ -287,7 +287,7 @@ amxs_status_t amxs_sync_ctx_add_new_param(amxs_sync_ctx_t* ctx,
    If the context attributes are more strict than those of the parameter, the parameter attributes
    will be updated to match those of the context.
 
-   Uses default translation @ref amxs_sync_param_copy_trans_cb and action @ref amxs_sync_param_copy_action_cb
+   Uses default translation @ref amxs_sync_batch_param_copy_trans_cb and action @ref amxs_sync_param_copy_action_cb
    callbacks.
 
    @param ctx Pointer to a synchronization context.

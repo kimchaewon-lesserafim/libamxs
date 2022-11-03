@@ -405,3 +405,67 @@ void test_amxs_sync_copy_instance_object(UNUSED void** state) {
     amxc_var_clean(&data_a);
     amxc_var_clean(&data_b);
 }
+
+static bool compare_object_params(amxc_var_t* data_a, amxc_var_t* data_b) {
+    bool ret = false;
+    int result = -1;
+    amxc_var_t* ptr_a = GETP_ARG(data_a, "0.'A.object_A.'.param_A");
+    amxc_var_t* ptr_b = GETP_ARG(data_b, "0.'B.object_B.'.param_B");
+
+    when_failed(amxc_var_compare(ptr_a, ptr_b, &result), exit);
+    when_failed(result, exit);
+
+    ptr_a = GETP_ARG(data_a, "0.'A.object_A.'.number_A");
+    ptr_b = GETP_ARG(data_b, "0.'B.object_B.'.number_B");
+
+    when_failed(amxc_var_compare(ptr_a, ptr_b, &result), exit);
+    when_failed(result, exit);
+
+    ret = true;
+
+exit:
+    return ret;
+}
+
+void test_amxs_sync_copy_object_batch(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.object_A.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.object_B.", 0, &data_b, 5), 0);
+    assert_false(compare_object_params(&data_a, &data_b));
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_new_copy(&obj, "object_A.", "object_B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_copy_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_copy_param(obj, "number_A", "number_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 4);
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.object_B.", 0, &data_b, 5), 0);
+    assert_true(compare_object_params(&data_a, &data_b));
+
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, &data_a, "param_A", "Updated string");
+    assert_int_equal(amxb_set(bus_ctx, "A.object_A.", &data_a, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "A.object_A.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.object_B.", 0, &data_b, 5), 0);
+    assert_true(compare_object_params(&data_a, &data_b));
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}

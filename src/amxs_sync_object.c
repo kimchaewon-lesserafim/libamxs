@@ -157,9 +157,9 @@ amxs_status_t amxs_sync_object_add_new_copy_param(amxs_sync_object_t* object,
     return amxs_sync_object_add_new_param(object,
                                           param_a,
                                           param_b,
-                                          attributes,
-                                          amxs_sync_param_copy_trans_cb,
-                                          amxs_sync_param_copy_action_cb,
+                                          attributes | AMXS_SYNC_PARAM_BATCH,
+                                          NULL,
+                                          NULL,
                                           NULL);
 }
 

@@ -1,6 +1,7 @@
 object B {
     object object_B {
         string param_B = "I am B";
+        uint32 number_B = 456;
     }
 
     object B_template[] {

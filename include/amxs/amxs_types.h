@@ -204,6 +204,11 @@ struct _amxs_sync_entry {
    @brief Take the initial values from object B
  */
 #define AMXS_SYNC_INIT_B      0x04
+/**
+   @ingroup amxs_sync_type
+   @brief Indicate that this parameter may be part of a batch copy operation
+ */
+#define AMXS_SYNC_PARAM_BATCH      0x08
 
 #ifdef __cplusplus
 }
