@@ -134,18 +134,10 @@ static int amxb_dummy_invoke(UNUSED void* const ctx,
 
     return_value = amxc_var_add_new(request->result);
     amxd_object_t* obj = amxd_dm_findf(&remote_dm, invoke_ctx->object);
-    rv = amxd_object_invoke_function(obj, invoke_ctx->method, args, return_value);
-
-    if((strcmp(invoke_ctx->method, "_get") == 0) && (rv != 0)) {
-        amxc_string_t full_path;
-        const char* search_path = GETP_CHAR(args, "rel_path");
-        amxc_string_init(&full_path, 0);
-        amxc_string_setf(&full_path, "%s%s", invoke_ctx->object, search_path == NULL ? "" : search_path);
-        if(amxd_object_is_supported(amxd_dm_get_root(&remote_dm), amxc_string_get(&full_path, 0))) {
-            amxc_var_set_type(return_value, AMXC_VAR_ID_HTABLE);
-            rv = amxd_status_ok;
-        }
-        amxc_string_clean(&full_path);
+    if(obj == NULL) {
+        rv = amxd_status_invalid_path;
+    } else {
+        rv = amxd_object_invoke_function(obj, invoke_ctx->method, args, return_value);
     }
 
     amxc_var_clean(&empty_args);
