@@ -1,3 +1,9 @@
+libamxs (0.1.53) unstable; urgency=medium
+
+  * Update dependencies in .gitlab-ci.yml
+
+ -- Peter DEHERDT <peter.deherdt@softathome.com>  Mon, 13 Feb 2023 14:33:16 +0000
+
 libamxs (0.1.52) unstable; urgency=medium
 
 
