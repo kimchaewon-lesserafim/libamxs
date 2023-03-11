@@ -512,16 +512,27 @@ static amxs_status_t amxs_do_initial_sync(amxs_sync_ctx_t* ctx) {
     int ret = -1;
     amxc_var_t data_a;
     amxc_var_t data_b;
+    uint32_t orig_access = AMXB_PROTECTED;
 
     amxc_var_init(&data_a);
     amxc_var_init(&data_b);
 
-    ret = amxb_get(ctx->bus_ctx_a, ctx->a, 99, &data_a, 5);
+    if((ctx->bus_ctx_a != NULL) && (ctx->bus_ctx_a->access != AMXB_PROTECTED)) {
+        orig_access = ctx->bus_ctx_a->access;
+        amxb_set_access(ctx->bus_ctx_a, AMXB_PROTECTED);
+    }
+    ret = amxb_get(ctx->bus_ctx_a, ctx->a, INT32_MAX, &data_a, 5);
+    amxb_set_access(ctx->bus_ctx_a, orig_access);
     if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {
         when_failed(ret, exit);
     }
 
-    ret = amxb_get(ctx->bus_ctx_b, ctx->b, 99, &data_b, 5);
+    if((ctx->bus_ctx_b != NULL) && (ctx->bus_ctx_b->access != AMXB_PROTECTED)) {
+        orig_access = ctx->bus_ctx_b->access;
+        amxb_set_access(ctx->bus_ctx_b, AMXB_PROTECTED);
+    }
+    ret = amxb_get(ctx->bus_ctx_b, ctx->b, INT32_MAX, &data_b, 5);
+    amxb_set_access(ctx->bus_ctx_b, orig_access);
     if((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {
         when_failed(ret, exit);
     }
