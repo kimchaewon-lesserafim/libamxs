@@ -601,8 +601,12 @@ amxs_status_t amxs_sync_ctx_start_sync(amxs_sync_ctx_t* ctx) {
     when_false_status(ctx->type == amxs_sync_type_ctx, exit, status = amxs_status_invalid_type);
     when_true_status(amxc_llist_is_empty(&ctx->entries), exit, status = amxs_status_empty_context);
 
-    ctx->bus_ctx_a = amxb_be_who_has(ctx->a);
-    ctx->bus_ctx_b = amxb_be_who_has(ctx->b);
+    if(ctx->bus_ctx_a == NULL) {
+        ctx->bus_ctx_a = amxb_be_who_has(ctx->a);
+    }
+    if(ctx->bus_ctx_b == NULL) {
+        ctx->bus_ctx_b = amxb_be_who_has(ctx->b);
+    }
 
     if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {
         when_null_status(ctx->bus_ctx_a, exit, status = amxs_status_object_not_found);
