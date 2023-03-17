@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.60 - 2023-03-17(14:20:58 +0000)
+
+### Changes
+
+- Update dependencies in .gitlab-ci.yml
+
+### Other
+
+- Create the voice interface between ubus and pcb (tr104i1/2 mapper)
+
 ## Release v0.1.59 - 2023-03-13(08:37:54 +0000)
 
 ### Fixes
