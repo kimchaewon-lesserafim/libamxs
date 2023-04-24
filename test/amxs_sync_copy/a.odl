@@ -6,6 +6,7 @@ object A {
 
     object A_template[] {
         uint32 param_A = 1337;
+        string flag = "AA";
     }
 
     uint32 param_A = 404;

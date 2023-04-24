@@ -177,6 +177,7 @@ struct _amxs_sync_entry {
     amxb_bus_ctx_t* bus_ctx_a;            // Bus context for object A
     amxb_bus_ctx_t* bus_ctx_b;            // Bus context for object B
     amxc_llist_t subscriptions;           // List of amxb subscriptions
+    amxp_signal_mngr_t* sig_mngr;         // Signal manager only set on ctx entries to send/receive internal sync events
 };
 
 /**

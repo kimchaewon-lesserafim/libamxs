@@ -91,6 +91,8 @@ amxs_sync_entry_t* amxs_sync_entry_get_parent(const amxs_sync_entry_t* entry);
 
 amxs_sync_ctx_t* amxs_sync_entry_get_ctx(const amxs_sync_entry_t* entry);
 
+amxp_signal_mngr_t* amxs_sync_entry_get_signal_manager(const amxs_sync_entry_t* const entry);
+
 amxb_bus_ctx_t* amxs_sync_ctx_get_opposite_bus_ctx(const amxs_sync_ctx_t* ctx,
                                                    amxs_sync_direction_t direction);
 

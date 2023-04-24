@@ -210,6 +210,7 @@ static amxs_status_t amxs_subscribe(amxs_sync_ctx_t* ctx,
         when_str_empty(path, exit);
         amxc_string_appendf(&str, " && path matches '%s'", path);
         ret = amxb_subscription_new(&sub, bus_ctx, object, amxc_string_get(&str, 0), fn, entry);
+        amxp_slot_connect(amxs_sync_entry_get_signal_manager(entry), "sync:instance-added", amxc_string_get(&str, 0), fn, entry);
         when_failed(ret, exit);
         amxc_llist_append(&ctx->subscriptions, &sub->it);
         break;
@@ -381,7 +382,7 @@ static amxs_status_t amxs_initial_sync_object(amxs_sync_entry_t* entry,
 
     when_null_status(GET_ARG(data, object), exit, status = amxs_status_ok);
 
-    amxc_string_setf(&str, "%s[0-9]+[.]$", object);
+    amxc_string_setf(&str, "%s[0-9]+\\.$", object);
     when_failed(amxs_var_find_keys_regex(data, &list, amxc_string_get(&str, 0)), exit);
 
     // This only lists instance objects

@@ -165,7 +165,7 @@ amxs_status_t amxs_sync_entry_init(amxs_sync_entry_t* entry,
     }
 
     if((attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {
-        when_str_empty(b, exit_a);
+        when_str_empty(b, exit);
     }
 
     if(a != NULL) {
@@ -180,10 +180,10 @@ amxs_status_t amxs_sync_entry_init(amxs_sync_entry_t* entry,
     if(b != NULL) {
         if((type != amxs_sync_type_param) && (b[strlen(b) - 1] != '.')) {
             status = amxs_status_invalid_arg;
-            goto exit_a;
+            goto exit;
         }
         entry->b = strdup(b);
-        when_null(entry->b, exit_a);
+        when_null(entry->b, exit);
     }
 
     entry->attributes = attributes;
@@ -197,18 +197,29 @@ amxs_status_t amxs_sync_entry_init(amxs_sync_entry_t* entry,
     amxc_llist_init(&entry->entries);
     amxc_llist_init(&entry->subscriptions);
 
+    if(type == amxs_sync_type_ctx) {
+        when_failed(amxp_sigmngr_new(&entry->sig_mngr), exit);
+        amxp_sigmngr_add_signal(entry->sig_mngr, "sync:instance-added");
+    }
+
     status = amxs_status_ok;
 
-exit_a:
-    if(status != amxs_status_ok) {
-        free(entry->a);
-    }
 exit:
+    if((status != amxs_status_ok) && (entry != NULL)) {
+        free(entry->a);
+        entry->a = NULL;
+        free(entry->b);
+        entry->b = NULL;
+    }
     return status;
 }
 
 void amxs_sync_entry_clean(amxs_sync_entry_t* entry) {
     when_null(entry, exit);
+
+    if(entry->type == amxs_sync_type_ctx) {
+        amxp_sigmngr_delete(&entry->sig_mngr);
+    }
 
     free(entry->a);
     entry->a = NULL;

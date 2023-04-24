@@ -6,6 +6,7 @@ object B {
 
     object B_template[] {
         uint32 param_B = 42;
+        string flag = "BB";
     }
 
     uint32 param_B = 666;

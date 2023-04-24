@@ -270,6 +270,67 @@ void test_amxs_sync_copy_object(UNUSED void** state) {
     amxc_var_clean(&data_b);
 }
 
+/*
+ * Simple callback function that adds an extra character to the flag value of the parameter that is synced.
+ */
+static amxs_status_t param_action_cb(const amxs_sync_entry_t* sync_entry, amxs_sync_direction_t direction, amxc_var_t* data, void* priv) {
+    amxc_var_t current_object_data;
+    amxc_var_t new_settings;
+    amxc_string_t new_flags_str;
+
+    const char* previous_flags = NULL;
+
+    amxc_var_init(&current_object_data);
+    amxc_var_init(&new_settings);
+    amxc_string_init(&new_flags_str, 0);
+    amxc_var_set_type(&new_settings, AMXC_VAR_ID_HTABLE);
+
+    assert_int_equal(amxb_get(bus_ctx, GET_CHAR(data, "path"), 0, &current_object_data, 5), 0);
+    previous_flags = GETP_CHAR(&current_object_data, "0.0.flag");
+
+    amxc_string_setf(&new_flags_str, "%s C", (previous_flags == NULL ? "" : previous_flags));
+
+    amxc_var_add_key(cstring_t, &new_settings, "flag", amxc_string_get(&new_flags_str, 0));
+
+    assert_int_equal(amxb_set(bus_ctx, GET_CHAR(data, "path"), &new_settings, &new_settings, 5), 0);
+    handle_events();
+
+    amxc_string_clean(&new_flags_str);
+    amxc_var_clean(&new_settings);
+    amxc_var_clean(&current_object_data);
+
+    return amxs_sync_param_copy_action_cb(sync_entry, direction, data, priv);
+}
+
+static void get_latest_template_data(amxc_var_t* data, amxc_var_t** ptr, uint32_t template_nr, char name) {
+    amxc_string_t new_flags_str;
+
+    amxc_string_init(&new_flags_str, 0);
+
+    amxc_var_clean(data);
+
+    amxc_string_setf(&new_flags_str, "%c.%c_template.%d.", name, name, template_nr);
+    assert_int_equal(amxb_get(bus_ctx, amxc_string_get(&new_flags_str, 0), 0, data, 5), 0);
+    amxc_string_prependf(&new_flags_str, "0.'");
+    amxc_string_appendf(&new_flags_str, "'.param_%c", name);
+    *ptr = GETP_ARG(data, amxc_string_get(&new_flags_str, 0));
+
+    amxc_string_clean(&new_flags_str);
+}
+
+static void check_parameter(amxc_var_t* data_a, amxc_var_t** ptr_a, char name_a, amxc_var_t* data_b, amxc_var_t** ptr_b, char name_b, uint32_t template_nr, bool ptrs_equal) {
+    int ret = 0;
+
+    get_latest_template_data(data_a, ptr_a, template_nr, name_a);
+    get_latest_template_data(data_b, ptr_b, template_nr, name_b);
+    assert_int_equal(amxc_var_compare(*ptr_a, *ptr_b, &ret), 0);
+    if(ptrs_equal) {
+        assert_int_equal(ret, 0);
+    } else {
+        assert_int_not_equal(ret, 0);
+    }
+}
+
 void test_amxs_sync_copy_template_object(UNUSED void** state) {
     amxs_sync_ctx_t* ctx = NULL;
     amxs_sync_object_t* obj = NULL;
@@ -277,67 +338,64 @@ void test_amxs_sync_copy_template_object(UNUSED void** state) {
     amxc_var_t data_b;
     amxc_var_t* ptr_a = NULL;
     amxc_var_t* ptr_b = NULL;
-    int ret = 0;
 
     amxc_var_init(&data_a);
     amxc_var_init(&data_b);
 
-    assert_int_equal(amxb_get(bus_ctx, "A.A_template.1.param_A", 0, &data_a, 5), 0);
-    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
-    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.1.'.param_A");
-    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
+    /* Nothing synced yet, param_A and param_B each have their own value */
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, false);
+    assert_int_equal(strcmp(GETP_CHAR(&data_a, "0.'A.A_template.1.'.flag"), "AA"), 0); // No sync yet so no flags set in param_action_cb
+    assert_int_equal(strcmp(GETP_CHAR(&data_b, "0.'B.B_template.1.'.flag"), "BB"), 0); // No sync yet so no flags set in param_action_cb
 
-    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
-    assert_int_not_equal(ret, 0);
-
+    /* Start syncing param_A and param_B */
     handle_events();
     assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
     assert_int_equal(amxs_sync_object_new_copy(&obj, "A_template.", "B_template.", AMXS_SYNC_DEFAULT), 0);
-    assert_int_equal(amxs_sync_object_add_new_copy_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, param_action_cb, ctx), 0);
     assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
     assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
     handle_events();
     assert_int_equal(amxc_llist_size(&ctx->subscriptions), 4);
 
-    amxc_var_clean(&data_b);
-    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
-    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
-    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
-    assert_int_equal(ret, 0);
+    /* Check param_A and param_B are in sync for template 1 */
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, true);
+    assert_int_equal(strcmp(GETP_CHAR(&data_a, "0.'A.A_template.1.'.flag"), "AA C"), 0); // Parameters are synced both ways so we entered param_action_cb once
+    assert_int_equal(strcmp(GETP_CHAR(&data_b, "0.'B.B_template.1.'.flag"), "BB C"), 0); // Parameters are synced both ways so we entered param_action_cb once
 
-    amxc_var_clean(&data_a);
-    assert_int_equal(amxb_get(bus_ctx, "A.A_template.2.param_A", 0, &data_a, 5), 0);
-    amxc_var_clean(&data_b);
-    assert_int_equal(amxb_get(bus_ctx, "B.B_template.2.param_B", 0, &data_b, 5), 0);
-    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.2.'.param_A");
-    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.2.'.param_B");
-    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
-    assert_int_equal(ret, 0);
+    /* Check param_A and param_B are in sync for template 2 */
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 2, true);
+    assert_int_equal(strcmp(GETP_CHAR(&data_a, "0.'A.A_template.2.'.flag"), "AA C"), 0);
+    assert_int_equal(strcmp(GETP_CHAR(&data_b, "0.'B.B_template.2.'.flag"), "BB C"), 0);
 
+    /* Change param_A for template 1, it should sync to param_B */
     amxc_var_clean(&data_a);
     amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
     amxc_var_add_key(uint32_t, &data_a, "param_A", 1234);
     assert_int_equal(amxb_set(bus_ctx, "A.A_template.1.", &data_a, &data_a, 5), 0);
     handle_events();
-    amxc_var_clean(&data_b);
-    assert_int_equal(amxb_get(bus_ctx, "B.B_template.1.param_B", 0, &data_b, 5), 0);
-    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.1.'.param_A");
-    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.1.'.param_B");
-    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
-    assert_int_equal(ret, 0);
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, true);
+    assert_int_equal(strcmp(GETP_CHAR(&data_a, "0.'A.A_template.1.'.flag"), "AA C C"), 0); // 1st: creation ; 2nd: change of parameter
+    assert_int_equal(strcmp(GETP_CHAR(&data_b, "0.'B.B_template.1.'.flag"), "BB C C"), 0); // 1st: creation ; 2nd: sync of parameter
 
+    /* Add template 3 for A, it should sync to B */
     amxc_var_clean(&data_a);
     assert_int_equal(amxb_add(bus_ctx, "A.A_template.", 3, NULL, NULL, &data_a, 5), 0);
     handle_events();
-    amxc_var_clean(&data_a);
-    assert_int_equal(amxb_get(bus_ctx, "A.A_template.3.param_A", 0, &data_a, 5), 0);
-    amxc_var_clean(&data_b);
-    assert_int_equal(amxb_get(bus_ctx, "B.B_template.3.param_B", 0, &data_b, 5), 0);
-    ptr_a = GETP_ARG(&data_a, "0.'A.A_template.3.'.param_A");
-    ptr_b = GETP_ARG(&data_b, "0.'B.B_template.3.'.param_B");
-    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
-    assert_int_equal(ret, 0);
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 3, true);
+    assert_int_equal(strcmp(GETP_CHAR(&data_a, "0.'A.A_template.3.'.flag"), "AA C"), 0);
+    assert_int_equal(strcmp(GETP_CHAR(&data_b, "0.'B.B_template.3.'.flag"), "BB C"), 0);
 
+    /* Change param_A for template 3, it should sync to param_B */
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 12345);
+    assert_int_equal(amxb_set(bus_ctx, "A.A_template.3.", &data_a, &data_a, 5), 0);
+    handle_events();
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 3, true);
+    assert_int_equal(strcmp(GETP_CHAR(&data_a, "0.'A.A_template.3.'.flag"), "AA C C"), 0); // 1st: creation ; 2nd: change of parameter
+    assert_int_equal(strcmp(GETP_CHAR(&data_b, "0.'B.B_template.3.'.flag"), "BB C C"), 0); // 1st creation  ; 2nd: sync of parameter
+
+    /* Remove template 3 */
     amxc_var_clean(&data_a);
     assert_int_equal(amxb_del(bus_ctx, "A.A_template.", 3, NULL, &data_a, 5), 0);
     handle_events();

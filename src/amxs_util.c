@@ -163,6 +163,20 @@ exit:
     return ctx;
 }
 
+amxp_signal_mngr_t* amxs_sync_entry_get_signal_manager(const amxs_sync_entry_t* const entry) {
+    amxp_signal_mngr_t* sig_mngr = NULL;
+    amxs_sync_ctx_t* ctx = NULL;
+
+    ctx = amxs_sync_entry_get_ctx(entry);
+    when_null(ctx, exit);
+
+    sig_mngr = ctx->sig_mngr;
+
+exit:
+    return sig_mngr;
+}
+
+
 amxb_bus_ctx_t* amxs_sync_ctx_get_opposite_bus_ctx(const amxs_sync_ctx_t* const ctx,
                                                    amxs_sync_direction_t direction) {
     amxb_bus_ctx_t* bus_ctx = NULL;
@@ -292,8 +306,8 @@ char* amxs_sync_entry_get_regex_path(const amxs_sync_entry_t* const entry,
         amxd_path_t path;
         amxd_path_init(&path, name);
 
-        if((entry->type == amxs_sync_type_object) && !amxd_path_is_instance_path(&path)) {
-            amxc_string_prependf(&str, "%s([0-9]+[.])?", name);
+        if((entry->type == amxs_sync_type_object) && (amxd_path_is_instance_path(&path) == false)) {
+            amxc_string_prependf(&str, "%s([0-9]+\\.)?", name);
         } else {
             amxc_string_prependf(&str, "%s", name);
         }
@@ -469,6 +483,40 @@ exit:
     return status;
 }
 
+static void amxs_notify_instance_added(const amxc_var_t* input, amxs_sync_entry_t* entry, const amxs_sync_direction_t direction) {
+    amxc_var_t* parameters = NULL;
+    amxc_var_t* changed_value = NULL;
+    amxc_var_t event_data;
+    amxc_string_t str_object;
+    amxc_string_t str_path;
+    amxc_string_t str_new_value;
+
+    amxc_var_init(&event_data);
+    amxc_var_set_type(&event_data, AMXC_VAR_ID_HTABLE);
+    amxc_string_init(&str_object, 0);
+    amxc_string_init(&str_path, 0);
+    amxc_string_init(&str_new_value, 0);
+    amxc_string_setf(&str_object, "%s%d.", GET_CHAR(input, "object"), GET_UINT32(input, "index"));
+    amxc_string_setf(&str_path, "%s%d.", GET_CHAR(input, "path"), GET_UINT32(input, "index"));
+    amxc_string_setf(&str_new_value, "parameters.%s", amxs_sync_entry_get_name(entry, direction));
+
+    amxc_var_add_key(cstring_t, &event_data, "notification", "dm:object-changed");
+    amxc_var_add_key(cstring_t, &event_data, "object", amxc_string_get(&str_object, 0));
+
+    parameters = amxc_var_add_key(amxc_htable_t, &event_data, "parameters", NULL);
+    changed_value = amxc_var_add_key(amxc_htable_t, parameters, amxs_sync_entry_get_name(entry, direction), NULL);
+    amxc_var_set_key(changed_value, "from", NULL, AMXC_VAR_FLAG_DEFAULT);
+    amxc_var_set_key(changed_value, "to", GETP_ARG(input, amxc_string_get(&str_new_value, 0)), AMXC_VAR_FLAG_DEFAULT);
+
+    amxc_var_add_key(cstring_t, &event_data, "path", amxc_string_get(&str_path, 0));
+    amxp_sigmngr_emit_signal(amxs_sync_entry_get_signal_manager(entry), "sync:instance-added", &event_data);
+
+    amxc_var_clean(&event_data);
+    amxc_string_clean(&str_new_value);
+    amxc_string_clean(&str_path);
+    amxc_string_clean(&str_object);
+}
+
 amxs_status_t amxs_sync_object_copy_trans_cb(const amxs_sync_entry_t* entry,
                                              amxs_sync_direction_t direction,
                                              const amxc_var_t* input,
@@ -507,6 +555,14 @@ amxs_status_t amxs_sync_object_copy_trans_cb(const amxs_sync_entry_t* entry,
                     amxc_var_t* new_param = amxc_var_add_new_key(output_params, amxs_sync_entry_get_opposite_name(child, direction));
                     amxc_var_copy(new_param, param);
                 }
+            }
+
+            /* Emit a sync:instance-added signal for each non batch parameter */
+            if((amxs_sync_entry_is_batch_param(child) == false) &&
+               (GET_CHAR(input, "object") != NULL) &&
+               (GET_CHAR(input, "path") != NULL) &&
+               (strcmp("dm:instance-added", notification) == 0)) {
+                amxs_notify_instance_added(input, child, direction);
             }
         }
     }
