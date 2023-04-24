@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.68 - 2023-04-24(12:33:57 +0000)
+
+### Fixes
+
+- [Amxs] Parameter callbacks are not called when an object instance is added
+
 ## Release v0.1.67 - 2023-04-21(17:53:17 +0000)
 
 ### Changes
