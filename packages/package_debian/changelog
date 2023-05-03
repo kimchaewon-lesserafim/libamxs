@@ -1,3 +1,9 @@
+libamxs (0.1.69) unstable; urgency=medium
+
+  * Update dependencies in .gitlab-ci.yml
+
+ -- Peter DEHERDT <peter.deherdt@softathome.com>  Wed, 03 May 2023 07:40:47 +0000
+
 libamxs (0.1.68) unstable; urgency=medium
 
   * [Amxs] Parameter callbacks are not called when an object instance is added
