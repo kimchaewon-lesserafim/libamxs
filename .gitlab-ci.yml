@@ -1,6 +1,6 @@
 variables:
   TEST_DEPS: libamxo
-  BUILD_DEPS: libamxc=1.8.9 libamxp=1.1.4 libamxb=4.5.9 libamxd=5.0.1
+  BUILD_DEPS: libamxc=1.8.10 libamxp=1.1.5 libamxb=4.5.10 libamxd=5.0.3
   BUILD_TARGET: libamxs
 
 include:
