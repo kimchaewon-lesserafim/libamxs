@@ -221,10 +221,11 @@ static int amxs_sync_entry_build_opposite_path_entry(const amxs_sync_entry_t* co
     char* ptr = NULL;
     unsigned int index = strtoul(last, &ptr, 0);
     int ret = -1;
+    const char* name = amxs_sync_entry_get_name(entry, direction);
     amxc_string_t str;
+
     amxc_string_init(&str, 0);
 
-    const char* name = amxs_sync_entry_get_name(entry, direction);
     if(strcmp(name, last) == 0) {
         amxc_string_prependf(path_str, "%s", amxs_sync_entry_get_opposite_name(entry, direction));
     } else if(strstr(name, last) != NULL) {
@@ -301,9 +302,9 @@ char* amxs_sync_entry_get_regex_path(const amxs_sync_entry_t* const entry,
     amxc_string_set(&str, "$");
 
     while(tmp != NULL) {
+        amxd_path_t path;
         const char* name = amxs_sync_entry_get_name(tmp, direction);
         when_str_empty(name, exit);
-        amxd_path_t path;
         amxd_path_init(&path, name);
 
         if((entry->type == amxs_sync_type_object) && (amxd_path_is_instance_path(&path) == false)) {
