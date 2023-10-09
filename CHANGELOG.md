@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.89 - 2023-10-09(16:17:06 +0000)
+
+### Fixes
+
+- Avoid infinite event loop in bidirectional parameter sync
+
 ## Release v0.1.88 - 2023-10-09(07:35:58 +0000)
 
 ### Changes
