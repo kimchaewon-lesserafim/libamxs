@@ -67,6 +67,7 @@ int main(void) {
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_template_object, test_amxs_sync_setup, test_amxs_sync_teardown),
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_instance_object, test_amxs_sync_setup, test_amxs_sync_teardown),
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_object_batch, test_amxs_sync_setup, test_amxs_sync_teardown),
+        cmocka_unit_test_setup_teardown(test_amxs_sync_copy_param_loop_prevention, test_amxs_sync_setup, test_amxs_sync_teardown),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

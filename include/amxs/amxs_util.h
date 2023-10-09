@@ -70,6 +70,12 @@ extern "C"
    @defgroup amxs_sync_utils synchronization API Utility functions
  */
 
+bool amxs_sync_entry_check_bidirectional_loop(amxs_sync_entry_t* entry,
+                                              amxs_sync_direction_t direction,
+                                              amxc_var_t* value);
+
+bool amxs_sync_entry_is_bidirectional(const amxs_sync_entry_t* entry);
+
 bool amxs_sync_entry_direction_allowed(const amxs_sync_entry_t* entry,
                                        amxs_sync_direction_t direction);
 

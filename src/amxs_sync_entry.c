@@ -190,6 +190,10 @@ amxs_status_t amxs_sync_entry_init(amxs_sync_entry_t* entry,
     amxc_llist_it_init(&entry->it);
     amxc_llist_init(&entry->entries);
     amxc_llist_init(&entry->subscriptions);
+    amxc_var_init(&entry->a_to_b);
+    amxc_var_set_type(&entry->a_to_b, AMXC_VAR_ID_LIST);
+    amxc_var_init(&entry->b_to_a);
+    amxc_var_set_type(&entry->b_to_a, AMXC_VAR_ID_LIST);
 
     if(type == amxs_sync_type_ctx) {
         when_failed(amxp_sigmngr_new(&entry->sig_mngr), exit);
@@ -204,6 +208,8 @@ exit:
         entry->a = NULL;
         free(entry->b);
         entry->b = NULL;
+        amxc_var_clean(&entry->a_to_b);
+        amxc_var_clean(&entry->b_to_a);
     }
     return status;
 }
@@ -229,6 +235,8 @@ void amxs_sync_entry_clean(amxs_sync_entry_t* entry) {
     amxc_llist_it_take(&entry->it);
     amxc_llist_clean(&entry->entries, amxs_llist_it_delete_sync_entry);
     amxc_llist_clean(&entry->subscriptions, amxs_llist_it_delete_subscription);
+    amxc_var_clean(&entry->a_to_b);
+    amxc_var_clean(&entry->b_to_a);
 
 exit:
     return;

@@ -521,3 +521,76 @@ void test_amxs_sync_copy_object_batch(UNUSED void** state) {
     amxc_var_clean(&data_a);
     amxc_var_clean(&data_b);
 }
+
+void test_amxs_sync_copy_param_loop_prevention(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.param_A", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B");
+
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_new_copy_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 2);
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B", 0, &data_b, 5), 0);
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    // Toggle one side twice, then handle events
+    // Value should be the latest one
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 1234);
+    assert_int_equal(amxb_set(bus_ctx, "A.", &data_a, &data_a, 5), 0);
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 5678);
+    assert_int_equal(amxb_set(bus_ctx, "A.", &data_a, &data_a, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    // Toggle both sides at the same time, then handle events
+    // Values should be swapped
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 1234);
+    assert_int_equal(amxb_set(bus_ctx, "A.", &data_a, &data_a, 5), 0);
+    amxc_var_clean(&data_b);
+    amxc_var_set_type(&data_b, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_b, "param_B", 4321);
+    assert_int_equal(amxb_set(bus_ctx, "B.", &data_b, &data_b, 5), 0);
+    handle_events();
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B", 0, &data_b, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "A.param_A", 0, &data_a, 5), 0);
+    assert_int_equal(GETP_INT32(&data_a, "0.'A.'.param_A"), 4321);
+    assert_int_equal(GETP_INT32(&data_b, "0.'B.'.param_B"), 1234);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}
