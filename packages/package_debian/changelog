@@ -1,3 +1,9 @@
+libamxs (0.1.90) unstable; urgency=medium
+
+  * Update dependencies in .gitlab-ci.yml
+
+ -- Peter DEHERDT <peter.deherdt@softathome.com>  Thu, 12 Oct 2023 12:43:36 +0000
+
 libamxs (0.1.89) unstable; urgency=medium
 
   * Avoid infinite event loop in bidirectional parameter sync
