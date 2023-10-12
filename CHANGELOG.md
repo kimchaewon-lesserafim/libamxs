@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.0 - 2023-10-12(16:34:24 +0000)
+
+### New
+
+- Add support for named and search paths in sync ctx
+
 ## Release v0.1.90 - 2023-10-12(12:43:36 +0000)
 
 ### Changes
