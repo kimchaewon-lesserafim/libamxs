@@ -540,6 +540,48 @@ exit:
     return status;
 }
 
+static amxs_status_t amxs_sync_ctx_validate_path(amxs_sync_ctx_t* ctx, amxs_sync_direction_t direction) {
+    amxc_var_t data;
+    amxb_bus_ctx_t* bus_ctx = NULL;
+    char** path = NULL;
+    const char* new_path = NULL;
+    amxs_status_t stat = amxs_status_object_not_found;
+    int ret = -1;
+    amxc_llist_it_t* it = NULL;
+    amxd_path_t p;
+
+    amxc_var_init(&data);
+    amxd_path_init(&p, NULL);
+    when_null(ctx, exit);
+
+    bus_ctx = direction == amxs_sync_a_to_b ? ctx->bus_ctx_a : ctx->bus_ctx_b;
+    path = direction == amxs_sync_a_to_b ? &ctx->a : &ctx->b;
+
+    when_null(bus_ctx, exit);
+    when_str_empty(*path, exit);
+
+    amxd_path_setf(&p, true, "%s", *path);
+    ret = amxb_resolve(bus_ctx, &p, &data);
+    when_failed(ret, exit);
+
+    it = amxc_llist_get_first(amxc_var_constcast(amxc_llist_t, &data));
+    if((it == NULL) || (amxc_llist_it_get_next(it) != NULL)) {
+        goto exit;
+    }
+
+    new_path = GET_CHAR(amxc_llist_it_get_data(it, amxc_var_t, lit), NULL);
+    when_str_empty(new_path, exit);
+    free(*path);
+    *path = strdup(new_path);
+
+    stat = amxs_status_ok;
+
+exit:
+    amxd_path_clean(&p);
+    amxc_var_clean(&data);
+    return stat;
+}
+
 amxs_status_t amxs_sync_ctx_new(amxs_sync_ctx_t** ctx,
                                 const char* object_a,
                                 const char* object_b,
@@ -605,10 +647,14 @@ amxs_status_t amxs_sync_ctx_start_sync(amxs_sync_ctx_t* ctx) {
 
     if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {
         when_null_status(ctx->bus_ctx_a, exit, status = amxs_status_object_not_found);
+        when_failed_status(amxs_sync_ctx_validate_path(ctx, amxs_sync_a_to_b), exit,
+                           status = amxs_status_object_not_found);
     }
 
     if((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {
         when_null_status(ctx->bus_ctx_b, exit, status = amxs_status_object_not_found);
+        when_failed_status(amxs_sync_ctx_validate_path(ctx, amxs_sync_b_to_a), exit,
+                           status = amxs_status_object_not_found);
     }
 
     if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {

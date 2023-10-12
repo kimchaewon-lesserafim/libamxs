@@ -63,6 +63,7 @@ void test_amxs_sync_start_param(void** state);
 void test_amxs_sync_start_object(void** state);
 void test_amxs_sync_start_template_object(void** state);
 void test_amxs_sync_start_multiple_objects(void** state);
+void test_amxs_sync_start_instance_object_search_path(void** state);
 
 
 #endif // __TEST_AMXS_SYNC_START_H__

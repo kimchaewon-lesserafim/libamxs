@@ -66,6 +66,8 @@ object B {
 %populate {
     object B.B_template {
         instance add(1) {}
-        instance add(2) {}
+        instance add(2) {
+            parameter param_B = 8888;
+        }
     }
 }

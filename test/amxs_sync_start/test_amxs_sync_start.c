@@ -245,3 +245,31 @@ void test_amxs_sync_start_multiple_objects(UNUSED void** state) {
     amxs_sync_ctx_stop_sync(ctx);
     amxs_sync_ctx_delete(&ctx);
 }
+
+void test_amxs_sync_start_instance_object_search_path(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx,
+                                       "A.A_template.[param_A == 1337].",
+                                       "B.B_template.[param_B == 42].",
+                                       AMXS_SYNC_DEFAULT),
+                     0);
+    assert_int_equal(amxs_sync_ctx_add_new_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT, NULL, NULL, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 2);
+    assert_string_equal(ctx->a, "A.A_template.1.");
+    assert_string_equal(ctx->b, "B.B_template.1.");
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx,
+                                       "A.A_template.[nonexistent == 1337].",
+                                       "B.B_template.[param_B == 42].",
+                                       AMXS_SYNC_DEFAULT),
+                     0);
+    assert_int_equal(amxs_sync_ctx_add_new_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT, NULL, NULL, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), amxs_status_object_not_found);
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 0);
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+}
