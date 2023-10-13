@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.0 - 2023-10-13(08:04:12 +0000)
+
+### New
+
+- Add support for read-only parameters in a local datamodel
+
 ## Release v0.2.0 - 2023-10-12(16:34:24 +0000)
 
 ### New
