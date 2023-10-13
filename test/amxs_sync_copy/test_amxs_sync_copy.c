@@ -68,6 +68,8 @@
 #include <amxp/amxp_slot.h>
 
 #include <amxd/amxd_dm.h>
+#include <amxd/amxd_transaction.h>
+
 
 #include <amxs/amxs.h>
 
@@ -593,4 +595,74 @@ void test_amxs_sync_copy_param_loop_prevention(UNUSED void** state) {
 
     amxc_var_clean(&data_a);
     amxc_var_clean(&data_b);
+}
+
+void test_amxs_sync_copy_param_read_only(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.param_A_ro", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B_ro", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.'.param_A_ro");
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B_ro");
+
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_new_copy_param(ctx, "param_A_ro", "param_B_ro", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 2);
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B_ro", 0, &data_b, 5), 0);
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B_ro");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_not_equal(ret, 0);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, test_get_dm()), 0);
+    assert_ptr_equal(amxs_sync_ctx_get_dm(ctx, amxs_sync_a_to_b), NULL);
+    assert_ptr_equal(amxs_sync_ctx_get_dm(ctx, amxs_sync_b_to_a), test_get_dm());
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B_ro", 0, &data_b, 5), 0);
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B_ro");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "A.");
+    amxd_trans_set_value(cstring_t, &trans, "param_A_ro", "I am written");
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+
+    handle_events();
+    amxc_var_clean(&data_a);
+    assert_int_equal(amxb_get(bus_ctx, "A.param_A_ro", 0, &data_a, 5), 0);
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "B.param_B_ro", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.'.param_A_ro");
+    ptr_b = GETP_ARG(&data_b, "0.'B.'.param_B_ro");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+    amxd_trans_clean(&trans);
 }

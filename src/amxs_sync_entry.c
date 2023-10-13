@@ -194,6 +194,8 @@ amxs_status_t amxs_sync_entry_init(amxs_sync_entry_t* entry,
     amxc_var_set_type(&entry->a_to_b, AMXC_VAR_ID_LIST);
     amxc_var_init(&entry->b_to_a);
     amxc_var_set_type(&entry->b_to_a, AMXC_VAR_ID_LIST);
+    entry->local_dm_a = NULL;
+    entry->local_dm_b = NULL;
 
     if(type == amxs_sync_type_ctx) {
         when_failed(amxp_sigmngr_new(&entry->sig_mngr), exit);

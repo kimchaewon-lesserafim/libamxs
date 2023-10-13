@@ -65,6 +65,8 @@
 
 #include <amxd/amxd_object.h>
 #include <amxd/amxd_path.h>
+#include <amxd/amxd_transaction.h>
+#include <amxd/amxd_dm.h>
 
 #include <amxs/amxs_types.h>
 #include <amxs/amxs_util.h>
@@ -246,6 +248,30 @@ amxb_bus_ctx_t* amxs_sync_ctx_get_bus_ctx(const amxs_sync_ctx_t* const ctx,
 
 exit:
     return bus_ctx;
+}
+
+amxd_dm_t* amxs_sync_ctx_get_opposite_dm(const amxs_sync_ctx_t* ctx,
+                                         amxs_sync_direction_t direction) {
+    amxd_dm_t* dm = NULL;
+    when_null(ctx, exit);
+    when_false(ctx->type == amxs_sync_type_ctx, exit);
+
+    dm = direction == amxs_sync_a_to_b ? ctx->local_dm_b : ctx->local_dm_a;
+
+exit:
+    return dm;
+}
+
+amxd_dm_t* amxs_sync_ctx_get_dm(const amxs_sync_ctx_t* ctx,
+                                amxs_sync_direction_t direction) {
+    amxd_dm_t* dm = NULL;
+    when_null(ctx, exit);
+    when_false(ctx->type == amxs_sync_type_ctx, exit);
+
+    dm = direction == amxs_sync_a_to_b ? ctx->local_dm_a : ctx->local_dm_b;
+
+exit:
+    return dm;
 }
 
 unsigned int amxs_sync_entry_get_opposite_index(const amxs_sync_entry_t* const entry,
@@ -530,17 +556,34 @@ amxs_status_t amxs_sync_param_copy_action_cb(const amxs_sync_entry_t* entry,
     amxc_var_t* params = GET_ARG(data, "parameters");
     amxb_bus_ctx_t* bus_ctx = NULL;
     amxc_var_t ret;
+    amxd_dm_t* dm = NULL;
 
     amxc_var_init(&ret);
 
     when_null(path, exit);
     when_null(params, exit);
 
-    bus_ctx = amxs_sync_ctx_get_opposite_bus_ctx(amxs_sync_entry_get_ctx(entry), direction);
-    when_null(bus_ctx, exit);
+    dm = amxs_sync_ctx_get_opposite_dm(amxs_sync_entry_get_ctx(entry), direction);
+    if(dm != NULL) {
+        amxd_trans_t trans;
 
-    if(amxb_set(bus_ctx, path, params, &ret, 5) == 0) {
-        status = amxs_status_ok;
+        amxd_trans_init(&trans);
+        amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+        amxd_trans_select_pathf(&trans, "%s", path);
+        amxc_var_for_each(var, params) {
+            amxd_trans_set_param(&trans, amxc_var_key(var), var);
+        }
+
+        if(amxd_trans_apply(&trans, dm) == 0) {
+            status = amxs_status_ok;
+        }
+        amxd_trans_clean(&trans);
+    } else {
+        bus_ctx = amxs_sync_ctx_get_opposite_bus_ctx(amxs_sync_entry_get_ctx(entry), direction);
+        when_null(bus_ctx, exit);
+        if(amxb_set(bus_ctx, path, params, &ret, 5) == 0) {
+            status = amxs_status_ok;
+        }
     }
 
 exit:

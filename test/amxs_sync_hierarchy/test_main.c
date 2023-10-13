@@ -77,6 +77,7 @@ int main(void) {
         cmocka_unit_test(test_amxs_sync_ctx_add_object),
         cmocka_unit_test(test_amxs_sync_object_add_param),
         cmocka_unit_test(test_amxs_sync_object_add_object),
+        cmocka_unit_test(test_amxs_sync_ctx_set_dm),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

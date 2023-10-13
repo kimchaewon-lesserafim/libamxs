@@ -72,6 +72,7 @@
 #include <amxs/amxs.h>
 
 #include "test_amxs_sync_hierarchy.h"
+#include "dummy_be.h"
 
 #include <amxc/amxc_macros.h>
 
@@ -475,4 +476,30 @@ void test_amxs_sync_object_add_object(UNUSED void** state) {
     assert_int_equal(amxs_sync_object_add_new_copy_object(parent, "C.", "D.", AMXS_SYNC_DEFAULT), 0);
     assert_int_not_equal(amxs_sync_object_add_new_copy_object(parent, "C.", "D.", AMXS_SYNC_DEFAULT), 0);
     amxs_sync_object_delete(&parent);
+}
+
+void test_amxs_sync_ctx_set_dm(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxd_dm_t* dm = test_get_dm();
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, dm, dm), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, dm), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, dm, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, NULL), 0);
+    amxs_sync_ctx_delete(&ctx);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_ONLY_A_TO_B), 0);
+    assert_int_not_equal(amxs_sync_ctx_set_local_dm(ctx, dm, dm), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, dm), 0);
+    assert_int_not_equal(amxs_sync_ctx_set_local_dm(ctx, dm, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, NULL), 0);
+    amxs_sync_ctx_delete(&ctx);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_ONLY_B_TO_A | AMXS_SYNC_INIT_B), 0);
+    assert_int_not_equal(amxs_sync_ctx_set_local_dm(ctx, dm, dm), 0);
+    assert_int_not_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, dm), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, dm, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, NULL), 0);
+    amxs_sync_ctx_delete(&ctx);
 }

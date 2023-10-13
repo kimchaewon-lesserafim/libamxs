@@ -424,6 +424,28 @@ amxs_status_t amxs_sync_ctx_add_new_copy_object(amxs_sync_ctx_t* ctx,
                                                 const char* object_a,
                                                 const char* object_b,
                                                 int attributes);
+/**
+   @brief
+   Set the local datamodel pointer for the sync root objects
+
+   If one or both root objects for the synchronization are located in the same process as
+   the synchronization code, it is possible to add read-only parameters to the sync.
+
+   Having access to the datamodel enables the writing of read-only parameters.
+
+   The datamodel pointer should only be set if the synchronization needs to write the object.
+
+   @param ctx Pointer to a synchronization context.
+   @param dm_a Pointer to the local datamodel which contains object A, may be NULL
+   @param dm_b Pointer to the local datamodel which contains object B, may be NULL
+
+   @return
+   - amxs_status_ok: the datamodel pointers have been set successfully
+   - amxs_status_unknown_error: any other error
+ */
+amxs_status_t amxs_sync_ctx_set_local_dm(amxs_sync_ctx_t* ctx,
+                                         amxd_dm_t* dm_a,
+                                         amxd_dm_t* dm_b);
 
 #ifdef __cplusplus
 }

@@ -68,6 +68,7 @@
 #include <amxd/amxd_types.h>
 #include <amxd/amxd_object.h>
 #include <amxd/amxd_path.h>
+#include <amxd/amxd_dm.h>
 
 #include <amxb/amxb.h>
 
@@ -582,6 +583,26 @@ exit:
     return stat;
 }
 
+static amxs_status_t amxs_sync_ctx_verify_local_dm(amxs_sync_ctx_t* ctx,
+                                                   amxs_sync_direction_t direction) {
+    amxs_status_t status = amxs_status_unknown_error;
+    amxd_dm_t* dm = NULL;
+    const char* path = NULL;
+
+    when_null(ctx, exit);
+
+    dm = direction == amxs_sync_a_to_b ? ctx->local_dm_b : ctx->local_dm_a;
+    path = direction == amxs_sync_a_to_b ? ctx->b : ctx->a;
+    when_null_status(dm, exit, status = amxs_status_ok);
+
+    when_null_status(amxd_dm_findf(dm, "%s", path), exit, status = amxs_status_object_not_found);
+
+    status = amxs_status_ok;
+
+exit:
+    return status;
+}
+
 amxs_status_t amxs_sync_ctx_new(amxs_sync_ctx_t** ctx,
                                 const char* object_a,
                                 const char* object_b,
@@ -649,11 +670,15 @@ amxs_status_t amxs_sync_ctx_start_sync(amxs_sync_ctx_t* ctx) {
         when_null_status(ctx->bus_ctx_a, exit, status = amxs_status_object_not_found);
         when_failed_status(amxs_sync_ctx_validate_path(ctx, amxs_sync_a_to_b), exit,
                            status = amxs_status_object_not_found);
+        when_failed_status(amxs_sync_ctx_verify_local_dm(ctx, amxs_sync_b_to_a), exit,
+                           status = amxs_status_object_not_found);
     }
 
     if((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {
         when_null_status(ctx->bus_ctx_b, exit, status = amxs_status_object_not_found);
         when_failed_status(amxs_sync_ctx_validate_path(ctx, amxs_sync_b_to_a), exit,
+                           status = amxs_status_object_not_found);
+        when_failed_status(amxs_sync_ctx_verify_local_dm(ctx, amxs_sync_a_to_b), exit,
                            status = amxs_status_object_not_found);
     }
 
@@ -783,4 +808,30 @@ amxs_status_t amxs_sync_ctx_add_new_copy_object(amxs_sync_ctx_t* ctx,
                                         amxs_sync_object_copy_trans_cb,
                                         amxs_sync_object_copy_action_cb,
                                         NULL);
+}
+
+amxs_status_t amxs_sync_ctx_set_local_dm(amxs_sync_ctx_t* ctx,
+                                         amxd_dm_t* dm_a,
+                                         amxd_dm_t* dm_b) {
+    amxs_status_t status = amxs_status_unknown_error;
+    when_null(ctx, exit);
+    when_false_status(ctx->type == amxs_sync_type_ctx, exit, status = amxs_status_invalid_type);
+
+    if(((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) != 0) && (dm_b != NULL)) {
+        status = amxs_status_invalid_arg;
+        goto exit;
+    }
+
+    if(((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) != 0) && (dm_a != NULL)) {
+        status = amxs_status_invalid_arg;
+        goto exit;
+    }
+
+    ctx->local_dm_a = dm_a;
+    ctx->local_dm_b = dm_b;
+
+    status = amxs_status_ok;
+
+exit:
+    return status;
 }

@@ -260,3 +260,7 @@ int test_load_dummy_remote(const char* odl) {
 void test_set_dummy_caps(uint32_t dummy_caps) {
     caps = dummy_caps;
 }
+
+amxd_dm_t* test_get_dm(void) {
+    return &remote_dm;
+}

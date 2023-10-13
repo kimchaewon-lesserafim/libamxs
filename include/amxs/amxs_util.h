@@ -99,6 +99,12 @@ amxb_bus_ctx_t* amxs_sync_ctx_get_opposite_bus_ctx(const amxs_sync_ctx_t* ctx,
 amxb_bus_ctx_t* amxs_sync_ctx_get_bus_ctx(const amxs_sync_ctx_t* ctx,
                                           amxs_sync_direction_t direction);
 
+amxd_dm_t* amxs_sync_ctx_get_opposite_dm(const amxs_sync_ctx_t* ctx,
+                                         amxs_sync_direction_t direction);
+
+amxd_dm_t* amxs_sync_ctx_get_dm(const amxs_sync_ctx_t* ctx,
+                                amxs_sync_direction_t direction);
+
 unsigned int amxs_sync_entry_get_opposite_index(const amxs_sync_entry_t* entry,
                                                 amxs_sync_direction_t direction,
                                                 unsigned int index);
@@ -161,7 +167,12 @@ amxs_status_t amxs_sync_batch_param_copy_trans_cb(const amxs_sync_entry_t* entry
 /**
    @ingroup amxs_sync_utils
    @brief
-   Sets the new parameter value using an amxb_set call.
+   Sets the new parameter value
+
+   If a local dm is specified, an amxd transaction will be used to set the value.
+   This allows writing read-only parameters.
+
+   If no local dm is specified, amxb_set will be used.
 
    @param entry Pointer to the synchronization entry for which the callback is triggered.
    @param direction Direction in which the synchronization is triggered.

@@ -174,6 +174,8 @@ struct _amxs_sync_entry {
     amxp_signal_mngr_t* sig_mngr;         // Signal manager only set on ctx entries to send/receive internal sync events
     amxc_var_t a_to_b;                    // Linked list of values copied from A to B in a bidirectional sync parameter
     amxc_var_t b_to_a;                    // Linked list of values copied from B to A in a bidirectional sync parameter
+    amxd_dm_t* local_dm_a;                // Pointer to the local dm for object A, if available
+    amxd_dm_t* local_dm_b;                // Pointer to the local dm for object B, if available
 };
 
 /**
