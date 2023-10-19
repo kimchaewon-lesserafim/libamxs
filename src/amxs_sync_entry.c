@@ -118,6 +118,7 @@ amxs_status_t amxs_sync_entry_new(amxs_sync_entry_t** entry,
     status = amxs_sync_entry_init(*entry, a, b, attributes, translation_cb, action_cb, type, priv);
     if(status != amxs_status_ok) {
         free(*entry);
+        *entry = NULL;
     }
 
 exit:
