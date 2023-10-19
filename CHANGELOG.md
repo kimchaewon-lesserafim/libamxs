@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.2 - 2023-10-19(13:15:46 +0000)
+
+### Fixes
+
+- Set entry pointer to NULL if initialization fails
+
 ## Release v0.3.1 - 2023-10-17(14:17:00 +0000)
 
 ### Changes
