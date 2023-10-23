@@ -245,6 +245,43 @@ exit:
     return;
 }
 
+amxs_status_t amxs_sync_entry_copy(amxs_sync_entry_t** dest,
+                                   amxs_sync_entry_t* src,
+                                   void* priv) {
+    amxs_status_t status = amxs_status_unknown_error;
+    amxs_sync_entry_t* dst_child = NULL;
+    amxs_sync_entry_t* src_child = NULL;
+
+    when_null(dest, exit);
+    when_null(src, exit);
+
+    status = amxs_sync_entry_new(dest,
+                                 src->a,
+                                 src->b,
+                                 src->attributes,
+                                 src->translation_cb,
+                                 src->action_cb,
+                                 src->type,
+                                 priv);
+    when_failed(status, exit);
+
+    (*dest)->local_dm_a = src->local_dm_a;
+    (*dest)->local_dm_b = src->local_dm_b;
+
+    amxc_llist_for_each(it, &src->entries) {
+        src_child = amxc_container_of(it, amxs_sync_entry_t, it);
+        amxs_sync_entry_copy(&dst_child, src_child, NULL);
+        status = amxs_sync_entry_add_entry(*dest, dst_child);
+        when_failed(status, exit);
+    }
+
+exit:
+    if(status != 0) {
+        amxs_sync_entry_delete(dest);
+    }
+    return status;
+}
+
 amxs_status_t amxs_sync_entry_add_entry(amxs_sync_entry_t* parent, amxs_sync_entry_t* child) {
     amxs_status_t status = amxs_status_unknown_error;
     when_null(parent, exit);

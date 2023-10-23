@@ -273,3 +273,53 @@ void test_amxs_sync_start_instance_object_search_path(UNUSED void** state) {
     amxs_sync_ctx_stop_sync(ctx);
     amxs_sync_ctx_delete(&ctx);
 }
+
+void test_amxs_sync_start_copied(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_ctx_t* copy_ctx = NULL;
+    amxs_sync_object_t* object = NULL;
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_new_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT, NULL, NULL, NULL), 0);
+    assert_int_equal(amxs_sync_object_new(&object, "A_template.", "B_template.", AMXS_SYNC_DEFAULT, NULL, NULL, NULL), 0);
+    assert_int_equal(amxs_sync_object_add_new_param(object, "param_A", "param_B", AMXS_SYNC_DEFAULT, NULL, NULL, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, object), 0);
+    assert_int_equal(amxs_sync_object_new(&object, "object_A.", "object_B.", AMXS_SYNC_DEFAULT, NULL, NULL, NULL), 0);
+    assert_int_equal(amxs_sync_object_add_new_param(object, "param_A", "param_B", AMXS_SYNC_DEFAULT, NULL, NULL, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, object), 0);
+
+    assert_int_equal(amxs_sync_ctx_copy(&copy_ctx, ctx, NULL), 0);
+
+    assert_int_equal(amxs_sync_ctx_start_sync(copy_ctx), 0);
+    assert_true(amxs_sync_ctx_is_started(copy_ctx));
+    amxs_sync_ctx_stop_sync(copy_ctx);
+    assert_false(amxs_sync_ctx_is_started(copy_ctx));
+
+    amxs_sync_ctx_delete(&ctx);
+    amxs_sync_ctx_delete(&copy_ctx);
+}
+
+void test_amxs_sync_start_copied_change_paths(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_ctx_t* copy_ctx = NULL;
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx,
+                                       "A.A_template.{i}.",
+                                       "B.B_template.{i}.",
+                                       AMXS_SYNC_DEFAULT),
+                     0);
+    assert_int_equal(amxs_sync_ctx_add_new_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT, NULL, NULL, NULL), 0);
+
+    assert_int_equal(amxs_sync_ctx_copy(&copy_ctx, ctx, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_set_paths(copy_ctx,
+                                             "A.A_template.[param_A == 1337].",
+                                             "B.B_template.[param_B == 42]."), 0);
+
+    assert_int_equal(amxs_sync_ctx_start_sync(copy_ctx), 0);
+    assert_true(amxs_sync_ctx_is_started(copy_ctx));
+    amxs_sync_ctx_stop_sync(copy_ctx);
+    assert_false(amxs_sync_ctx_is_started(copy_ctx));
+
+    amxs_sync_ctx_delete(&ctx);
+    amxs_sync_ctx_delete(&copy_ctx);
+}

@@ -603,6 +603,32 @@ exit:
     return status;
 }
 
+static bool amxs_sync_ctx_paths_match(const char* new_path, const char* old_path) {
+    bool retval = false;
+    amxd_path_t old_p;
+    amxd_path_t new_p;
+    char* supported_old = NULL;
+    char* supported_new = NULL;
+
+    amxd_path_init(&old_p, NULL);
+    amxd_path_init(&new_p, NULL);
+
+    amxd_path_setf(&old_p, false, "%s", new_path);
+    amxd_path_setf(&new_p, false, "%s", old_path);
+
+    supported_old = amxd_path_get_supported_path(&old_p);
+    supported_new = amxd_path_get_supported_path(&new_p);
+
+    retval = strcmp(supported_old, supported_new) == 0;
+
+    free(supported_old);
+    free(supported_new);
+    amxd_path_clean(&old_p);
+    amxd_path_clean(&new_p);
+
+    return retval;
+}
+
 amxs_status_t amxs_sync_ctx_new(amxs_sync_ctx_t** ctx,
                                 const char* object_a,
                                 const char* object_b,
@@ -650,6 +676,10 @@ void amxs_sync_ctx_clean(amxs_sync_ctx_t* ctx) {
 
 exit:
     return;
+}
+
+amxs_status_t amxs_sync_ctx_copy(amxs_sync_ctx_t** dest, amxs_sync_ctx_t* src, void* priv) {
+    return amxs_sync_entry_copy(dest, src, priv);
 }
 
 amxs_status_t amxs_sync_ctx_start_sync(amxs_sync_ctx_t* ctx) {
@@ -712,6 +742,46 @@ void amxs_sync_ctx_stop_sync(amxs_sync_ctx_t* ctx) {
 
 exit:
     return;
+}
+
+amxs_status_t amxs_sync_ctx_set_paths(amxs_sync_ctx_t* const ctx,
+                                      const char* object_a,
+                                      const char* object_b) {
+    amxs_status_t status = amxs_status_unknown_error;
+    char* supported_a = NULL;
+    char* supported_b = NULL;
+
+    when_null(ctx, exit);
+    when_str_empty_status(object_a, exit, status = amxs_status_invalid_arg);
+    when_str_empty_status(object_b, exit, status = amxs_status_invalid_arg);
+
+    supported_a = ctx->a;
+    supported_b = ctx->b;
+
+    ctx->a = strdup(object_a);
+    ctx->b = strdup(object_b);
+
+    if(ctx->bus_ctx_a == NULL) {
+        ctx->bus_ctx_a = amxb_be_who_has(ctx->a);
+    }
+    if(ctx->bus_ctx_b == NULL) {
+        ctx->bus_ctx_b = amxb_be_who_has(ctx->b);
+    }
+
+    when_failed_status(amxs_sync_ctx_validate_path(ctx, amxs_sync_a_to_b), exit,
+                       status = amxs_status_object_not_found);
+    when_failed_status(amxs_sync_ctx_validate_path(ctx, amxs_sync_b_to_a), exit,
+                       status = amxs_status_object_not_found);
+
+    when_false_status(amxs_sync_ctx_paths_match(ctx->a, supported_a), exit, status = amxs_status_invalid_arg);
+    when_false_status(amxs_sync_ctx_paths_match(ctx->b, supported_b), exit, status = amxs_status_invalid_arg);
+
+    status = amxs_status_ok;
+
+exit:
+    free(supported_a);
+    free(supported_b);
+    return status;
 }
 
 amxs_status_t amxs_sync_ctx_add_param(amxs_sync_ctx_t* ctx, amxs_sync_param_t* param) {

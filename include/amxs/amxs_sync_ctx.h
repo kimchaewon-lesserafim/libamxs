@@ -161,6 +161,24 @@ void amxs_sync_ctx_clean(amxs_sync_ctx_t* ctx);
 /**
    @ingroup amxs_sync
    @brief
+   Copies an existing synchronization context to a new synchronization context.
+
+   When the copy is successful the synchronization object paths must be updated
+   using @ref amxs_sync_ctx_set_paths before starting the synchronization context
+
+   @param dest Pointer to a synchronization context pointer, will contain the copy.
+   @param src The synchronization context that will be copied.
+   @param priv Private data.
+
+   @return
+   amxs_status_ok when the synchronization context is created, or another status code when
+   failed to create the synchronization context.
+ */
+amxs_status_t amxs_sync_ctx_copy(amxs_sync_ctx_t** dest, amxs_sync_ctx_t* src, void* priv);
+
+/**
+   @ingroup amxs_sync
+   @brief
    Starts the object synchronization.
 
    Starts the synchronization by looking up the initial values and then subscribing for changes
@@ -185,6 +203,50 @@ amxs_status_t amxs_sync_ctx_start_sync(amxs_sync_ctx_t* ctx);
    @param ctx Pointer to a synchronization context.
  */
 void amxs_sync_ctx_stop_sync(amxs_sync_ctx_t* ctx);
+
+/**
+   @ingroup amxs_sync
+   @brief
+   Checks is the synchronization context is running.
+
+   Checks if the synchronization context was already startued
+
+   @param ctx Pointer to a synchronization context.
+
+   @return
+   - true: when started
+   - false: when not started yet.
+ */
+static inline
+bool amxs_sync_ctx_is_started(const amxs_sync_ctx_t* const ctx) {
+    return ctx == NULL? false:!amxc_llist_is_empty(&ctx->subscriptions);
+}
+
+
+/**
+   @ingroup amxs_sync
+   @brief
+   Updates the object paths of the synchronization context.
+
+   When a copy is made of a synchronization context using @ref amxs_sync_ctx_copy,
+   the object paths of the new synchronization context can be set using this function.
+
+   The new set object paths must match the original object paths at supported data
+   model level.
+
+   @param ctx Pointer to a synchronization context.
+   @param object_a The new path to object a.
+   @param object_b The new path to object b.
+
+   @return
+   - amxs_status_ok: the new paths are set.
+   - amxs_status_invalid_arg: an invalid path has been provided.
+   - amxs_status_object_not_found: object A or object B was not found.
+   - amxs_status_unknown_error: any other error
+ */
+amxs_status_t amxs_sync_ctx_set_paths(amxs_sync_ctx_t* const ctx,
+                                      const char* object_a,
+                                      const char* object_b);
 
 /**
    @ingroup amxs_sync

@@ -86,6 +86,10 @@ amxs_status_t amxs_sync_entry_init(amxs_sync_entry_t* entry,
 
 void amxs_sync_entry_clean(amxs_sync_entry_t* entry);
 
+amxs_status_t amxs_sync_entry_copy(amxs_sync_entry_t** dest,
+                                   amxs_sync_entry_t* src,
+                                   void* priv);
+
 amxs_status_t amxs_sync_entry_add_entry(amxs_sync_entry_t* parent, amxs_sync_entry_t* child);
 
 int amxs_sync_entry_compare(amxs_sync_entry_t* a, amxs_sync_entry_t* b);

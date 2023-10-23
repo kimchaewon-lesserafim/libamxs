@@ -69,6 +69,16 @@ You could install all tools needed for testing and developing on your local mach
 - [libamxb](https://gitlab.com/prpl-foundation/components/ambiorix/libraries/libamxb) - Bus Agnostic C API
 - [libamxd](https://gitlab.com/prpl-foundation/components/ambiorix/libraries/libamxd) - Data Model Manager
 
+---
+Dependency graph - libraries needed by libamxs.
+For graph simplicity direct dependencies which are also an indirect dependency are not shown.
+
+```mermaid
+graph TD;
+  libamxs-->libamxb-->libamxd-->libamxp-->libamxc
+```
+---
+
 #### Build libamxs
 
 1. Clone the git repository
@@ -99,6 +109,15 @@ You could install all tools needed for testing and developing on your local mach
     cd ~/amx_project/libraries/libamxs
     make
     ```
+
+1. Build Documentation (optional)
+
+    ```bash
+    cd ~/amx_project/libraries/libamxs
+    make doc
+    ```
+    
+    The documentation will be available in the directory `./output/doc/doxy-html`. The generated documenation can be viewed in your favorite browser, open the file `index.html`.
 
 ### Installing
 
@@ -210,3 +229,192 @@ USER@<CID>:~/amx_project/libraries/libamxs$ ip a
 
 in this case the ip address of the container is `172.17.0.7`.
 So the uri you should use is: `http://172.17.0.7:8080/libraries/libamxs/output/x86_64-linux-gnu/coverage/report/`
+
+## Using libamxs
+
+This library provides functions to make it easy to synchronize parts of a data model with each other.
+
+### Use Cases
+
+- Synchronize legacy data models with standardized data model:<br>
+
+  The standard data models evolve and often data model part were implemented before they were available in the BBF standards. When the standard is adapted it is often not in-line with what was already implemented. To be able to quickly adapt to the updated standard it is often sufficient to define the standard data model and set-up synchronization between them.
+
+   ---
+   > **NOTE**
+   > Most of the time this is a temporary solution, in the end the legacy data model should be replaced with the standard data model.
+   > The synchronization provides a way to create a transition period were the legacy data model is still used, but declared deprecated until all other applications are switched to the standard data model.
+   ---
+
+- Prefixed objects and parameters:
+
+  Often vendor specific parameters are added to standard data model definitions to be able to add extra functionality or keep track of some internal state. These parameters are prefixed with a vendor specific identifier. One of the problems with these prefixes is that they can change in the future or these extra objects and parameters get standarized, so the prefix must be removed. Other applications that depend on these non-standardized objects and parameters must be updated each time that happens, which is a huge maintenance task that must be avoided at all costs.
+  Using synchronization it is possible to define objects and parameters without the prefix and the same with the prefix. The ones without the prefix must be not visible to external applications (like USP-controlles, webui, ...) and therefor should be defined protected.
+
+### Synchronization Combinations
+
+The following diagrams show some of the possible combinations of synchronization, but it is not limited to these combinations. Other combinations are possible, these are the most common ones.
+
+#### Synchronization objects within the same data model and process
+
+Objects and parameters that are defined in the same data model can be synchronized with each other.
+
+```mermaid
+flowchart 
+    subgraph Process
+      subgraph Datamodel
+         objectA <--> Synchronization <--> objectB
+      end
+    end
+    style Datamodel fill:#888
+```
+---
+> **NOTE**
+> The above synchronization can update read-only parameters in objectA and objectB
+---
+
+#### Synchronization objects from different data models and processes
+
+Objects and parameters that are defined in different data models can be synchronized with each other. The synchronization implementation must be done in only one of the processes (not in both).
+
+```mermaid
+flowchart LR
+    subgraph ProcessA
+      subgraph DatamodelA
+         objectA
+      end
+      Synchronization 
+    end
+    subgraph ProcessB
+      subgraph DatamodelB
+         objectB
+      end
+    end
+    objectA <--> Synchronization <--> objectB
+    style DatamodelA fill:#888
+    style DatamodelB fill:#888
+```
+---
+> **NOTE**
+> The above synchronization can update read-only parameters in objectA
+---
+
+```mermaid
+flowchart LR
+    subgraph ProcessA
+      subgraph DatamodelA
+         objectA
+      end
+    end
+    subgraph ProcessB
+      subgraph DatamodelB
+         objectB
+      end
+      Synchronization 
+    end
+    objectA <--> Synchronization <--> objectB
+    style DatamodelA fill:#888
+    style DatamodelB fill:#888
+```
+---
+> **NOTE**
+> The above synchronization can update read-only parameters in objectB
+---
+
+#### Synchronization objects from different data models and processes using synchronization process.
+
+Objects and parameters that are defined in different data models can be synchronized with each other. The synchronization implementation can be done in a separate processes 
+
+```mermaid
+flowchart LR
+    subgraph ProcessA
+      subgraph DatamodelA
+         objectA
+      end
+    end
+    subgraph ProcessB
+      subgraph DatamodelB
+         objectB
+      end
+    end
+    subgraph ProcessC
+       subgraph Synchronization
+       end
+    end
+    objectA <--> Synchronization <--> objectB
+    style DatamodelA fill:#888
+    style DatamodelB fill:#888
+```
+---
+> **NOTE**
+> The above synchronization can not update any read-only parameters
+---
+
+## Implementing a Synchronization
+
+Creating a synchronization context is easy:
+1. Create a synchronization context using one of the functions `amxs_sync_ctx_new` or `amxs_sync_ctx_init`.
+1. Create the synchronization objects and parameters using `amxs_sync_object_new`, `amxs_sync_object_new_copy`, `amxs_sync_param_new` or `amxs_sync_param_new_copy`.
+2. Add objects and the parameters to the synchronization context or to synchronization objects using `amxs_sync_ctx_add_object`, `amxs_sync_ctx_add_param`, `amxs_sync_object_add_param`, `amxs_sync_object_add_object`.
+4. Start the synchronization with `amxs_sync_ctx_start_sync`. 
+
+---
+> **NOTE**<br>
+> Other functions exist to make it easier to create synchronization context. Check the API documentation to find out more details about the available functions.
+---
+
+### Small example 
+
+Consider this data model definition in [odl](https://gitlab.com/prpl-foundation/components/ambiorix/libraries/libamxo/-/blob/main/doc/odl.md) format:
+
+```odl
+%define {
+    object A {
+        object A_template[] {
+            uint32 uint_A = 1;
+            string string_A = "I am A";
+        }
+
+        uint32 param_A = 2;
+    }
+
+    object B {
+        object B_template[] {
+            uint32 uint_B = 3;
+            string string_B = "I am B";
+        }
+
+        uint32 param_B = 4;
+    }
+}
+```
+
+To create a full synchronization between object `A.` and `B.` the following code is needed:
+
+```C
+amxs_sync_ctx_t* start_sync(void) {
+    amxs_sync_t*ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxs_status_t status = amxs_status_ok;
+
+    status = amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT);
+    status |= amxs_sync_ctx_add_new_copy_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT);
+
+    status |= amxs_sync_object_new_copy(&obj, "A_template.", "B_template.", AMXS_SYNC_DEFAULT);
+    status |= amxs_sync_object_add_new_copy_param(obj, "uint_A", "uint_B", AMXS_SYNC_DEFAULT);
+    status |= amxs_sync_object_add_new_copy_param(obj, "string_A", "string_B", AMXS_SYNC_DEFAULT);
+    status |= amxs_sync_ctx_add_object(ctx, obj);
+
+    status = amxs_sync_ctx_start_sync(ctx);
+    if (status != amxs_status_ok) {
+        amxs_sync_ctx_delete(&ctx);
+    }
+    return ctx;
+}
+```
+
+## Considerations
+
+- When a read-only parameter is part of a synchronization the synchronization implementation must be running in the same process that provides that parameter. Before starting the synchronization the function `amxs_sync_ctx_set_local_dm` must be called to set the local data model on the synchronization context.
+
+
