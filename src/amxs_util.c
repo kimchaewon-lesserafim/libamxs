@@ -423,6 +423,11 @@ amxs_status_t amxs_sync_entry_get_batch_params(const amxs_sync_entry_t* const en
         if(!amxs_sync_entry_is_batch_param(child)) {
             continue;
         }
+
+        if(!amxs_sync_entry_direction_allowed(child, direction)) {
+            continue;
+        }
+
         amxc_var_add(cstring_t, params, direction == amxs_sync_a_to_b ? child->a : child->b);
     }
 
