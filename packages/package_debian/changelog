@@ -1,3 +1,11 @@
+libamxs (0.4.0) unstable; urgency=medium
+
+  * Make it possible to declare synchronization templates in odl files
+  * Fix batch parameter sync direction
+  * Update dependencies in .gitlab-ci.yml
+
+ -- Peter DEHERDT <peter.deherdt@softathome.com>  Mon, 23 Oct 2023 15:10:22 +0000
+
 libamxs (0.3.2) unstable; urgency=medium
 
   * Set entry pointer to NULL if initialization fails
