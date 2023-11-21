@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.7 - 2023-11-21(15:14:56 +0000)
+
+### Fixes
+
+- [AMX] Only return objects that contain the parameter
+
+### Changes
+
+- Update dependencies in .gitlab-ci.yml
+
 ## Release v0.4.6 - 2023-11-21(11:46:17 +0000)
 
 ### Changes
