@@ -406,6 +406,34 @@ void test_amxs_sync_copy_template_object(UNUSED void** state) {
     amxc_var_clean(&data_b);
 }
 
+void test_amxs_sync_root_copy_template_object(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    /* Nothing synced yet, param_A and param_B each have their own value */
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, false);
+    assert_int_equal(strcmp(GETP_CHAR(&data_a, "0.'A.A_template.1.'.flag"), "AA"), 0); // No sync yet so no flags set in param_action_cb
+    assert_int_equal(strcmp(GETP_CHAR(&data_b, "0.'B.B_template.1.'.flag"), "BB"), 0); // No sync yet so no flags set in param_action_cb
+
+    /* Start syncing param_A and param_B */
+    handle_events();
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.A_template.", "B.B_template.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_new_param(ctx, "param_A", "param_B", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, param_action_cb, ctx), 0);
+    assert_int_not_equal(amxs_sync_ctx_start_sync(ctx), 0);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}
+
 void test_amxs_sync_copy_instance_object(UNUSED void** state) {
     amxs_sync_ctx_t* ctx = NULL;
     amxs_sync_object_t* obj = NULL;

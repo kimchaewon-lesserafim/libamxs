@@ -375,8 +375,6 @@ static amxs_status_t amxs_initial_sync_object(amxs_sync_entry_t* entry,
     amxc_llist_init(&list);
     amxc_var_init(&init_data);
 
-    when_null_status(GET_ARG(data, object), exit, status = amxs_status_ok);
-
     amxc_string_setf(&str, "%s[0-9]+\\.$", object);
     when_failed(amxs_var_find_keys_regex(data, &list, amxc_string_get(&str, 0)), exit);
 
@@ -398,8 +396,10 @@ static amxs_status_t amxs_initial_sync_object(amxs_sync_entry_t* entry,
         when_failed(status, exit);
     }
 
-    status = amxs_initial_sync_child_entries(entry, object, direction, data_a, data_b);
-    when_failed(status, exit);
+    if(GET_ARG(data, object) != NULL) {
+        status = amxs_initial_sync_child_entries(entry, object, direction, data_a, data_b);
+        when_failed(status, exit);
+    }
 
     status = amxs_status_ok;
 
@@ -463,10 +463,8 @@ static amxs_status_t amxs_initial_sync_entry(amxs_sync_entry_t* entry,
 
     switch(entry->type) {
     case amxs_sync_type_ctx:
-        when_null_status(GET_ARG(data, name), exit, status = amxs_status_object_not_found);
-        status = amxs_initial_sync_batch_params(entry, name, direction, data);
+        status = amxs_initial_sync_object(entry, name, direction, data_a, data_b);
         when_failed(status, exit);
-        status = amxs_initial_sync_child_entries(entry, name, direction, data_a, data_b);
         break;
     case amxs_sync_type_object:
         amxc_string_appendf(&object, "%s", name);

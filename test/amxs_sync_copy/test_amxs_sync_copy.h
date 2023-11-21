@@ -61,6 +61,7 @@ void test_amxs_sync_copy_param(void** state);
 void test_amxs_sync_copy_same_param(void** state);
 void test_amxs_sync_copy_object(void** state);
 void test_amxs_sync_copy_template_object(void** state);
+void test_amxs_sync_root_copy_template_object(void** state);
 void test_amxs_sync_copy_instance_object(void** state);
 void test_amxs_sync_copy_object_batch(void** state);
 void test_amxs_sync_copy_object_batch_check_direction(void** state);

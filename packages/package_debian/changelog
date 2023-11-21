@@ -36,15 +36,15 @@ libamxs (0.4.1) unstable; urgency=medium
 
 libamxs (0.4.0) unstable; urgency=medium
 
-  * Make it possible to declare synchronization templates in odl files
-  * Fix batch parameter sync direction
+  * Issue: HOP-4776 Make it possible to declare synchronization templates in odl files
+  * Issue: HOP-4760 Fix batch parameter sync direction
   * Update dependencies in .gitlab-ci.yml
 
  -- Peter DEHERDT <peter.deherdt@softathome.com>  Mon, 23 Oct 2023 15:10:22 +0000
 
 libamxs (0.3.2) unstable; urgency=medium
 
-  * Set entry pointer to NULL if initialization fails
+  * Issue: HOP-4697 Set entry pointer to NULL if initialization fails
 
  -- SAH bot <sahbot@softathome.com>  Thu, 19 Oct 2023 13:15:46 +0000
 
@@ -56,13 +56,13 @@ libamxs (0.3.1) unstable; urgency=medium
 
 libamxs (0.3.0) unstable; urgency=medium
 
-  * Add support for read-only parameters in a local datamodel
+  * Issue: HOP-4465 Add support for read-only parameters in a local datamodel
 
  -- SAH bot <sahbot@softathome.com>  Fri, 13 Oct 2023 08:04:12 +0000
 
 libamxs (0.2.0) unstable; urgency=medium
 
-  * Add support for named and search paths in sync ctx
+  * Issue: HOP-4463 Add support for named and search paths in sync ctx
 
  -- SAH bot <sahbot@softathome.com>  Thu, 12 Oct 2023 16:34:24 +0000
 
@@ -74,7 +74,7 @@ libamxs (0.1.90) unstable; urgency=medium
 
 libamxs (0.1.89) unstable; urgency=medium
 
-  * Avoid infinite event loop in bidirectional parameter sync
+  * Issue: HOP-4521 Avoid infinite event loop in bidirectional parameter sync
 
  -- SAH bot <sahbot@softathome.com>  Mon, 09 Oct 2023 16:17:06 +0000
 
@@ -86,7 +86,7 @@ libamxs (0.1.88) unstable; urgency=medium
 
 libamxs (0.1.87) unstable; urgency=medium
 
-  * Fix license headers in files
+  * Issue: HOP-4412 Fix license headers in files
   * Update dependencies in .gitlab-ci.yml
 
  -- Peter DEHERDT <peter.deherdt@softathome.com>  Mon, 25 Sep 2023 06:38:50 +0000
@@ -129,7 +129,7 @@ libamxs (0.1.81) unstable; urgency=medium
 
 libamxs (0.1.80) unstable; urgency=medium
 
-  * Enforce coding style - no declarations after code
+  * Issue: ST-1086 Enforce coding style - no declarations after code
   * Update dependencies in .gitlab-ci.yml
 
  -- Peter DEHERDT <peter.deherdt@softathome.com>  Tue, 25 Jul 2023 07:35:58 +0000
@@ -202,7 +202,7 @@ libamxs (0.1.69) unstable; urgency=medium
 
 libamxs (0.1.68) unstable; urgency=medium
 
-  * [Amxs] Parameter callbacks are not called when an object instance is added
+  * Issue: HOP-3300 [Amxs] Parameter callbacks are not called when an object instance is added
 
  -- SAH bot <sahbot@softathome.com>  Mon, 24 Apr 2023 12:33:57 +0000
 
@@ -251,13 +251,13 @@ libamxs (0.1.61) unstable; urgency=medium
 libamxs (0.1.60) unstable; urgency=medium
 
   * Update dependencies in .gitlab-ci.yml
-  * Create the voice interface between ubus and pcb (tr104i1/2 mapper)
+  * Issue: VOIP-482 Create the voice interface between ubus and pcb (tr104i1/2 mapper)
 
  -- Peter DEHERDT <peter.deherdt@softathome.com>  Fri, 17 Mar 2023 14:20:58 +0000
 
 libamxs (0.1.59) unstable; urgency=medium
 
-  * Always execute the initial sync with protected access
+  * Issue: HOP-3112 Always execute the initial sync with protected access
   * Update dependencies in .gitlab-ci.yml
 
  -- Peter DEHERDT <peter.deherdt@softathome.com>  Mon, 13 Mar 2023 08:37:54 +0000
@@ -370,7 +370,7 @@ libamxs (0.1.41) unstable; urgency=medium
 
 libamxs (0.1.40) unstable; urgency=medium
 
-  * Reduce the amount of amxb calls for copy parameters
+  * Issue: #4 Reduce the amount of amxb calls for copy parameters
   * Update dependencies in .gitlab-ci.yml
 
  -- Peter DEHERDT <peter.deherdt@softathome.com>  Thu, 03 Nov 2022 13:43:26 +0000
@@ -509,7 +509,7 @@ libamxs (0.1.18) unstable; urgency=medium
 
 libamxs (0.1.17) unstable; urgency=medium
 
-  * [Gitlab CI][Unit tests][valgrind] Pipeline doesn't stop when memory leaks are detected
+  * Issue: HOP-379 [Gitlab CI][Unit tests][valgrind] Pipeline doesn't stop when memory leaks are detected
   * Update dependencies in .gitlab-ci.yml
 
  -- Peter DEHERDT <peter.deherdt@softathome.com>  Mon, 23 May 2022 12:19:18 +0000
@@ -558,7 +558,7 @@ libamxs (0.1.10) unstable; urgency=medium
 
 libamxs (0.1.9) unstable; urgency=medium
 
-  * Use correct logic to determine if an instance exists
+  * Issue: #3 Use correct logic to determine if an instance exists
 
  -- Johan JACOBS <johan.jacobs_ext@softathome.com>  Wed, 23 Feb 2022 14:14:20 +0000
 
@@ -582,8 +582,8 @@ libamxs (0.1.6) unstable; urgency=medium
 
 libamxs (0.1.5) unstable; urgency=medium
 
-  * Too much callbacks are called when multiple parameters with the same name are synced
-  * memory leak in amxs_sync_entry_build_opposite_path_entry
+  * Issue: #2 Too much callbacks are called when multiple parameters with the same name are synced
+  * Issue: HOP-971 memory leak in amxs_sync_entry_build_opposite_path_entry
 
  -- Peter DEHERDT <peter.deherdt@softathome.com>  Thu, 03 Feb 2022 17:53:56 +0000
 
@@ -614,7 +614,7 @@ libamxs (0.1.1) unstable; urgency=medium
 libamxs (0.1.0) unstable; urgency=medium
 
   * Initial version
-  * API documentation generation
+  * Issue: #1 API documentation generation
   * Update dependencies in .gitlab-ci.yml
 
  -- SAH bot <sahbot@softathome.com>  Mon, 06 Dec 2021 14:21:46 +0000

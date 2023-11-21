@@ -78,6 +78,16 @@ extern "C"
    Use @ref amxs_sync_ctx_delete to remove the synchronizaion context and free all allocated
    memory.
 
+   The object paths that can be used in a synchronization context must be an absolute path to:
+   - singleton objects
+   - instance objects
+
+   Search paths (key addressing) can be used but must resolve to exatly one object.
+   Key paths can be used as well, but are not recomended.
+
+   Creating a synchronization context using template objects paths (ending with a multi-instance object)
+   are not allowed, in this case creation will fail.
+
    @param ctx Pointer to a synchronization context pointer. The address of the new allocated
               synchronization context is stored in this pointer.
    @param object_a Path to the first object to be synchronized, hereafter referenced as object A.
