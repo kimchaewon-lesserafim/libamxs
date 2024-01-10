@@ -524,3 +524,34 @@ void test_amxs_sync_ctx_set_dm(UNUSED void** state) {
     assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, NULL), 0);
     amxs_sync_ctx_delete(&ctx);
 }
+
+void test_amxs_sync_attr_update(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* object = NULL;
+    amxs_sync_param_t* param = NULL;
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_ONLY_A_TO_B), 0);
+    assert_int_equal(amxs_sync_object_new(&object, "A.", "B.", AMXS_SYNC_DEFAULT, test_trans_cb, test_action_cb, NULL), 0);
+    assert_int_equal(amxs_sync_param_new(&param, "A", "B", AMXS_SYNC_DEFAULT, test_trans_cb, test_action_cb, NULL), 0);
+
+    assert_true(amxs_sync_entry_direction_allowed(ctx, amxs_sync_a_to_b));
+    assert_false(amxs_sync_entry_direction_allowed(ctx, amxs_sync_b_to_a));
+    assert_true(amxs_sync_entry_direction_allowed(object, amxs_sync_a_to_b));
+    assert_true(amxs_sync_entry_direction_allowed(object, amxs_sync_b_to_a));
+    assert_true(amxs_sync_entry_direction_allowed(param, amxs_sync_a_to_b));
+    assert_true(amxs_sync_entry_direction_allowed(param, amxs_sync_b_to_a));
+
+    assert_int_equal(amxs_sync_object_add_param(object, param), 0);
+    assert_true(amxs_sync_entry_direction_allowed(object, amxs_sync_a_to_b));
+    assert_true(amxs_sync_entry_direction_allowed(object, amxs_sync_b_to_a));
+    assert_true(amxs_sync_entry_direction_allowed(param, amxs_sync_a_to_b));
+    assert_true(amxs_sync_entry_direction_allowed(param, amxs_sync_b_to_a));
+
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, object), 0);
+    assert_true(amxs_sync_entry_direction_allowed(object, amxs_sync_a_to_b));
+    assert_false(amxs_sync_entry_direction_allowed(object, amxs_sync_b_to_a));
+    assert_true(amxs_sync_entry_direction_allowed(param, amxs_sync_a_to_b));
+    assert_false(amxs_sync_entry_direction_allowed(param, amxs_sync_b_to_a));
+
+    amxs_sync_ctx_delete(&ctx);
+}

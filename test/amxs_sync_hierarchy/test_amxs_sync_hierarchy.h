@@ -72,5 +72,6 @@ void test_amxs_sync_ctx_add_object(void** state);
 void test_amxs_sync_object_add_param(void** state);
 void test_amxs_sync_object_add_object(void** state);
 void test_amxs_sync_ctx_set_dm(void** state);
+void test_amxs_sync_attr_update(void** state);
 
 #endif // __TEST_AMXS_SYNC_HIERARCHY_H__

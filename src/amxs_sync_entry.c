@@ -301,6 +301,13 @@ amxs_status_t amxs_sync_entry_add_entry(amxs_sync_entry_t* parent, amxs_sync_ent
     status = amxs_update_child_attributes(parent->attributes, &child->attributes);
     when_failed(status, exit);
 
+    amxc_llist_iterate(it, &child->entries) {
+        amxs_sync_entry_t* entry = amxc_container_of(it, amxs_sync_entry_t, it);
+
+        status = amxs_update_child_attributes(child->attributes, &entry->attributes);
+        when_failed(status, exit);
+    }
+
     amxc_llist_iterate(it, &parent->entries) {
         amxs_sync_entry_t* entry = amxc_container_of(it, amxs_sync_entry_t, it);
         if(amxs_sync_entry_compare(entry, child) == 0) {
