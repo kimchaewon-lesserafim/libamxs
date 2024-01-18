@@ -144,6 +144,9 @@ void test_amxs_sync_start_param(UNUSED void** state) {
     assert_int_equal(amxc_llist_size(&ctx->subscriptions), 1);
     amxs_sync_ctx_stop_sync(ctx);
     amxs_sync_ctx_delete(&ctx);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, NULL, NULL, AMXS_SYNC_ONLY_B_TO_A | AMXS_SYNC_INIT_B), 3);
+    assert_null(ctx);
 }
 
 void test_amxs_sync_start_object(UNUSED void** state) {

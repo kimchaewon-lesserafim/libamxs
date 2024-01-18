@@ -501,31 +501,99 @@ exit:
     return status;
 }
 
+static amxd_object_type_t amxb_get_object_type(amxb_bus_ctx_t* ctx, const char* path) {
+    amxd_object_type_t rv = amxd_object_singleton;
+    amxc_var_t ret;
+
+    amxc_var_init(&ret);
+    if(amxb_describe(ctx, path, 0, &ret, 5) == 0) {
+        rv = (amxd_object_type_t) GETP_UINT32(&ret, "0.type_id");
+    }
+    amxc_var_clean(&ret);
+
+    return rv;
+}
+
+static uint32_t amxs_sync_depth(amxs_sync_ctx_t* sync_ctx,
+                                amxs_sync_entry_t* sync_entry,
+                                amxs_sync_direction_t direction,
+                                amxc_string_t* path,
+                                uint32_t start) {
+    bool has_objects = false;
+    uint32_t depth = start;
+    uint32_t path_pos = amxc_string_text_length(path);
+    const char* sync_path = NULL;
+    amxb_bus_ctx_t* ctx = NULL;
+    amxd_path_t rel_path;
+
+    sync_entry = sync_entry == NULL? sync_ctx:sync_entry;
+    ctx = (direction == amxs_sync_a_to_b)? sync_ctx->bus_ctx_a:sync_ctx->bus_ctx_b;
+    sync_path = (direction == amxs_sync_a_to_b)? sync_entry->a: sync_entry->b;
+
+    when_null(sync_path, exit);
+
+    amxd_path_init(&rel_path, sync_path);
+    amxc_string_appendf(path, "%s", sync_path);
+    start += amxd_path_get_depth(&rel_path);
+    amxd_path_clean(&rel_path);
+
+    amxc_llist_iterate(it, &sync_entry->entries) {
+        uint32_t tree_depth = 0;
+        amxs_sync_entry_t* entry = amxc_container_of(it, amxs_sync_entry_t, it);
+        if(entry->type == amxs_sync_type_object) {
+            tree_depth = amxs_sync_depth(sync_ctx, entry, direction, path, start);
+            has_objects = true;
+            if(tree_depth > depth) {
+                depth = tree_depth;
+            }
+        }
+    }
+
+    if(!has_objects) {
+        amxd_object_type_t type = amxd_object_singleton;
+        type = amxb_get_object_type(ctx, amxc_string_get(path, 0));
+        if(type != amxd_object_singleton) {
+            depth++;
+        }
+    }
+
+    amxc_string_remove_at(path, path_pos, strlen(sync_path));
+
+exit:
+    return depth;
+}
+
 static amxs_status_t amxs_do_initial_sync(amxs_sync_ctx_t* ctx) {
     amxs_status_t status = amxs_status_unknown_error;
     int ret = -1;
     amxc_var_t data_a;
     amxc_var_t data_b;
     uint32_t orig_access = AMXB_PROTECTED;
+    uint32_t depth = 0;
+    amxc_string_t path;
 
     amxc_var_init(&data_a);
     amxc_var_init(&data_b);
+    amxc_string_init(&path, 64);
 
+    depth = amxs_sync_depth(ctx, NULL, amxs_sync_a_to_b, &path, 0);
     if((ctx->bus_ctx_a != NULL) && (ctx->bus_ctx_a->access != AMXB_PROTECTED)) {
         orig_access = ctx->bus_ctx_a->access;
         amxb_set_access(ctx->bus_ctx_a, AMXB_PROTECTED);
     }
-    ret = amxb_get(ctx->bus_ctx_a, ctx->a, INT32_MAX, &data_a, 5);
+
+    ret = amxb_get(ctx->bus_ctx_a, ctx->a, depth, &data_a, 5);
     amxb_set_access(ctx->bus_ctx_a, orig_access);
     if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {
         when_failed(ret, exit);
     }
 
+    depth = amxs_sync_depth(ctx, NULL, amxs_sync_b_to_a, &path, 0);
     if((ctx->bus_ctx_b != NULL) && (ctx->bus_ctx_b->access != AMXB_PROTECTED)) {
         orig_access = ctx->bus_ctx_b->access;
         amxb_set_access(ctx->bus_ctx_b, AMXB_PROTECTED);
     }
-    ret = amxb_get(ctx->bus_ctx_b, ctx->b, INT32_MAX, &data_b, 5);
+    ret = amxb_get(ctx->bus_ctx_b, ctx->b, depth, &data_b, 5);
     amxb_set_access(ctx->bus_ctx_b, orig_access);
     if((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {
         when_failed(ret, exit);
@@ -534,6 +602,7 @@ static amxs_status_t amxs_do_initial_sync(amxs_sync_ctx_t* ctx) {
     status = amxs_initial_sync_entry(ctx, NULL, amxs_sync_invalid, GET_ARG(&data_a, "0"), GET_ARG(&data_b, "0"));
 
 exit:
+    amxc_string_clean(&path);
     amxc_var_clean(&data_a);
     amxc_var_clean(&data_b);
     return status;
