@@ -70,6 +70,7 @@
 #include <amxd/amxd_dm.h>
 #include <amxd/amxd_transaction.h>
 
+#include <amxo/amxo.h>
 
 #include <amxs/amxs.h>
 
@@ -757,6 +758,374 @@ void test_amxs_sync_copy_param_read_only(UNUSED void** state) {
 
     amxs_sync_ctx_stop_sync(ctx);
     amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+    amxd_trans_clean(&trans);
+}
+
+void test_amxs_sync_copy_instances(UNUSED void** state) {
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.", 2, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.", 0, &data_b, 5), 0);
+
+    assert_int_equal(test_load_dummy_remote("sync.odl"), 0);
+    assert_int_equal(amxo_parser_start_synchronize(test_get_parser()), 0);
+
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.1.", 2, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am A template sub");
+
+    amxd_trans_select_pathf(&trans, "A.A_template_sub.");
+    amxd_trans_add_inst(&trans, 2, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.2.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.2.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.2.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.2.'.param_B");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am A template sub");
+
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "B.B_template_sub.");
+    amxd_trans_add_inst(&trans, 3, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.3.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.3.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.3.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.3.'.param_B");
+    assert_string_equal(GET_CHAR(ptr_a, NULL), "I am B template sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+    amxd_trans_clean(&trans);
+}
+
+void test_amxs_sync_copy_template_sub_object(UNUSED void** state) {
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    assert_int_equal(test_load_dummy_remote("sync.odl"), 0);
+    assert_int_equal(amxo_parser_start_synchronize(test_get_parser()), 0);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am A sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am A sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "A.A_template_sub.");
+    amxd_trans_add_inst(&trans, 2, NULL);
+    amxd_trans_set_value(cstring_t, &trans, "A_sub.text_A", "Changed text");
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.2.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.2.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.2.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.2.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "Changed text");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "A.A_template_sub.");
+    amxd_trans_add_inst(&trans, 3, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.3.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.3.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.3.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.3.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am A sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "B.B_template_sub.");
+    amxd_trans_add_inst(&trans, 4, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.4.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.4.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.4.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.4.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am B sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+    amxd_trans_clean(&trans);
+}
+
+void test_amxs_sync_copy_template_sub_object_with_batch(UNUSED void** state) {
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    assert_int_equal(test_load_dummy_remote("sync_batch.odl"), 0);
+    assert_int_equal(amxo_parser_start_synchronize(test_get_parser()), 0);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am A sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am A sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "A.A_template_sub.");
+    amxd_trans_add_inst(&trans, 2, NULL);
+    amxd_trans_set_value(cstring_t, &trans, "A_sub.text_A", "Changed text");
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.2.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.2.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.2.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.2.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "Changed text");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "A.A_template_sub.");
+    amxd_trans_add_inst(&trans, 3, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.3.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.3.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.3.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.3.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am A sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "B.B_template_sub.");
+    amxd_trans_add_inst(&trans, 4, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.4.A_sub.", 0, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.4.B_sub.", 0, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.4.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.4.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_b, NULL), "I am B sub");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+    amxd_trans_clean(&trans);
+}
+
+void test_amxs_sync_copy_template_sub_object_reverse(UNUSED void** state) {
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    assert_int_equal(test_load_dummy_remote("sync_reverse.odl"), 0);
+    assert_int_equal(amxo_parser_start_synchronize(test_get_parser()), 0);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    amxd_trans_select_pathf(&trans, "B.B_template_sub.");
+    amxd_trans_add_inst(&trans, 1, NULL);
+    amxd_trans_set_value(cstring_t, &trans, "B_sub.text_B", "Changed text");
+    amxd_trans_set_value(cstring_t, &trans, "param_B", "Changed text");
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.", 2, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.1.", 2, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_a, NULL), "Changed text");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.'.param_B");
+    assert_string_equal(GET_CHAR(ptr_a, NULL), "Changed text");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "A.A_template_sub.");
+    amxd_trans_del_inst(&trans, 1, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_not_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+    amxd_trans_clean(&trans);
+}
+
+void test_amxs_sync_copy_template_sub_object_batch_reverse(UNUSED void** state) {
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+    int ret = 0;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    assert_int_equal(test_load_dummy_remote("sync_batch_reverse.odl"), 0);
+    assert_int_equal(amxo_parser_start_synchronize(test_get_parser()), 0);
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
+
+    amxd_trans_select_pathf(&trans, "B.B_template_sub.");
+    amxd_trans_add_inst(&trans, 1, NULL);
+    amxd_trans_set_value(cstring_t, &trans, "B_sub.text_B", "Changed text");
+    amxd_trans_set_value(cstring_t, &trans, "param_B", "Changed text");
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template_sub.1.", 2, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template_sub.1.", 2, &data_b, 5), 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.A_sub.'.text_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.B_sub.'.text_B");
+    assert_string_equal(GET_CHAR(ptr_a, NULL), "Changed text");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+    ptr_a = GETP_ARG(&data_a, "0.'A.A_template_sub.1.'.param_A");
+    ptr_b = GETP_ARG(&data_b, "0.'B.B_template_sub.1.'.param_B");
+    assert_string_equal(GET_CHAR(ptr_a, NULL), "Changed text");
+    assert_int_equal(amxc_var_compare(ptr_a, ptr_b, &ret), 0);
+    assert_int_equal(ret, 0);
+
+    amxd_trans_select_pathf(&trans, "A.A_template_sub.");
+    amxd_trans_del_inst(&trans, 1, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+    assert_int_not_equal(amxb_get(bus_ctx, "A.A_template_sub.1.A_sub.", 0, &data_a, 5), 0);
+    assert_int_not_equal(amxb_get(bus_ctx, "B.B_template_sub.1.B_sub.", 0, &data_b, 5), 0);
 
     amxc_var_clean(&data_a);
     amxc_var_clean(&data_b);

@@ -67,5 +67,10 @@ void test_amxs_sync_copy_object_batch(void** state);
 void test_amxs_sync_copy_object_batch_check_direction(void** state);
 void test_amxs_sync_copy_param_loop_prevention(void** state);
 void test_amxs_sync_copy_param_read_only(void** state);
+void test_amxs_sync_copy_instances(void** state);
+void test_amxs_sync_copy_template_sub_object(void** state);
+void test_amxs_sync_copy_template_sub_object_with_batch(void** state);
+void test_amxs_sync_copy_template_sub_object_reverse(void** state);
+void test_amxs_sync_copy_template_sub_object_batch_reverse(void** state);
 
 #endif // __TEST_AMXS_SYNC_COPY_H__

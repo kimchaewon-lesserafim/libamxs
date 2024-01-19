@@ -60,5 +60,6 @@ int test_unregister_dummy_be(void);
 int test_load_dummy_remote(const char* odl);
 void test_set_dummy_caps(uint32_t dummy_caps);
 amxd_dm_t* test_get_dm(void);
+amxo_parser_t* test_get_parser(void);
 
 #endif // __DUMMY_BE_H__

@@ -73,6 +73,65 @@
 
 #include "amxs_priv.h"
 
+bool amxs_sync_entry_remove_bidrection_object(amxs_sync_entry_t* entry,
+                                              amxs_sync_direction_t direction,
+                                              const char* path) {
+    bool ret = false;
+
+    amxc_var_t* opposite_list = NULL;
+    amxc_var_t* opposite = NULL;
+
+    when_null(entry, exit);
+    when_str_empty(path, exit);
+    when_false(amxs_sync_entry_is_bidirectional(entry), exit);
+
+    opposite_list = direction == amxs_sync_a_to_b ? &entry->b_to_a : &entry->a_to_b;
+    opposite = GET_ARG(opposite_list, path);
+
+    if(opposite != NULL) {
+        amxc_var_delete(&opposite);
+        ret = true;
+    }
+
+exit:
+    return ret;
+}
+
+bool amxs_sync_entry_check_bidrection_object(amxs_sync_entry_t* entry,
+                                             amxs_sync_direction_t direction,
+                                             const char* path,
+                                             const char* opposite_path) {
+    bool ret = false;
+    amxd_path_t check_path;
+    amxc_var_t* opposite_list = NULL;
+    amxc_var_t* current_list = NULL;
+    amxc_var_t* opposite = NULL;
+
+    amxd_path_init(&check_path, opposite_path);
+
+    when_null(entry, exit);
+    when_str_empty(path, exit);
+    when_str_empty(opposite_path, exit);
+    when_false(amxs_sync_entry_is_bidirectional(entry), exit);
+
+    opposite_list = direction == amxs_sync_a_to_b ? &entry->b_to_a : &entry->a_to_b;
+    current_list = direction == amxs_sync_a_to_b ? &entry->a_to_b : &entry->b_to_a;
+    opposite = GET_ARG(opposite_list, path);
+
+    when_true(amxd_path_is_instance_path(&check_path), exit);
+
+    if(opposite != NULL) {
+        amxc_var_delete(&opposite);
+        ret = true;
+    } else {
+        amxc_var_add_key(bool, current_list, opposite_path, true);
+    }
+
+exit:
+    amxd_path_clean(&check_path);
+    return ret;
+}
+
 bool amxs_sync_entry_check_bidirectional_loop(amxs_sync_entry_t* entry,
                                               amxs_sync_direction_t direction,
                                               amxc_var_t* value) {
@@ -462,20 +521,42 @@ amxs_status_t amxs_sync_param_copy_trans_cb(const amxs_sync_entry_t* entry,
     output_params = amxc_var_add_key(amxc_htable_t, output, "parameters", NULL);
     amxc_var_add_key(cstring_t, output, "path", opposite_path);
 
+    // When doing initial sync, protect agains loop-back add-object events
+    if((strcmp(notification, "dm:object-added") == 0) ||
+       (strcmp(notification, "sync:init-param") == 0)) {
+        // This translation callback function is called on parameter entries
+        // Here the object entry is needed, take parent.
+        amxs_sync_entry_t* parent_entry = amxs_sync_entry_get_parent(entry);
+        // Handle loop prevention, returns true if this object-added is to be ignored
+        if(amxs_sync_entry_check_bidrection_object(parent_entry, direction, path, opposite_path)) {
+            status = amxs_status_ok;
+            goto exit;
+        }
+    } else {
+        amxs_sync_entry_remove_bidrection_object((amxs_sync_entry_t*) entry, direction, path);
+        if(strcmp(notification, "dm:object-removed") == 0) {
+            status = amxs_status_ok;
+            goto exit;
+        }
+    }
+
     amxc_var_for_each(param, params) {
         if(strcmp(amxc_var_key(param), entry_name) == 0) {
             amxc_var_t* value = NULL;
             amxc_var_t* new_param = NULL;
 
-            if(strcmp(notification, "sync:init-param") == 0) {
+            if((strcmp(notification, "sync:init-param") == 0) ||
+               (strcmp(notification, "dm:object-added") == 0)) {
                 value = param;
             } else {
                 value = GET_ARG(param, "to");
             }
 
             // Handle loop prevention, returns true if this parameter is to be ignored
-            if(amxs_sync_entry_check_bidirectional_loop((amxs_sync_entry_t*) entry, direction, value)) {
-                continue;
+            if(strcmp(notification, "dm:object-added") != 0) {
+                if(amxs_sync_entry_check_bidirectional_loop((amxs_sync_entry_t*) entry, direction, value)) {
+                    continue;
+                }
             }
 
             new_param = amxc_var_add_new_key(output_params, amxs_sync_entry_get_opposite_name(entry, direction));
@@ -515,6 +596,22 @@ amxs_status_t amxs_sync_batch_param_copy_trans_cb(const amxs_sync_entry_t* entry
     output_params = amxc_var_add_key(amxc_htable_t, output, "parameters", NULL);
     amxc_var_add_key(cstring_t, output, "path", opposite_path);
 
+    if((strcmp(notification, "dm:object-added") == 0) ||
+       (strcmp(notification, "sync:init-batch-param") == 0)) {
+        // Handle loop prevention, returns true if this object-added is to be ignored
+        if(amxs_sync_entry_check_bidrection_object((amxs_sync_entry_t*) entry, direction, path, opposite_path)) {
+            status = amxs_status_ok;
+            goto exit;
+        }
+    } else {
+        amxs_sync_entry_remove_bidrection_object((amxs_sync_entry_t*) entry, direction, path);
+        if(strcmp(notification, "dm:object-removed") == 0) {
+            status = amxs_status_ok;
+            goto exit;
+        }
+    }
+
+
     amxc_llist_iterate(it, &entry->entries) {
         amxs_sync_entry_t* child = amxc_llist_it_get_data(it, amxs_sync_entry_t, it);
         amxc_var_t* param = NULL;
@@ -530,15 +627,18 @@ amxs_status_t amxs_sync_batch_param_copy_trans_cb(const amxs_sync_entry_t* entry
             continue;
         }
 
-        if(strcmp(notification, "sync:init-batch-param") == 0) {
+        if((strcmp(notification, "sync:init-batch-param") == 0) ||
+           (strcmp(notification, "dm:object-added") == 0)) {
             value = param;
         } else {
             value = GET_ARG(param, "to");
         }
 
         // Handle loop prevention, returns true if this parameter is to be ignored
-        if(amxs_sync_entry_check_bidirectional_loop(child, direction, value)) {
-            continue;
+        if(strcmp(notification, "dm:object-added") != 0) {
+            if(amxs_sync_entry_check_bidirectional_loop(child, direction, value)) {
+                continue;
+            }
         }
 
         new_param = amxc_var_add_new_key(output_params, amxs_sync_entry_get_opposite_name(child, direction));

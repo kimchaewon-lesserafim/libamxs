@@ -160,7 +160,7 @@ static amxs_status_t amxs_subscribe_batch_params(amxs_sync_ctx_t* ctx,
     path = amxs_sync_entry_get_regex_path(entry, direction);
     when_str_empty(path, exit);
 
-    amxc_string_setf(&str, "notification matches 'dm:object-changed' && path matches '%s' && (", path);
+    amxc_string_setf(&str, "notification matches 'dm:object-(changed|added|removed)' && path matches '%s' && (", path);
     amxc_var_for_each(var, &params) {
         amxc_string_appendf(&str, " contains('parameters.%s') ||", GET_CHAR(var, NULL));
     }
@@ -200,7 +200,7 @@ static amxs_status_t amxs_subscribe(amxs_sync_ctx_t* ctx,
         if(amxs_sync_entry_is_batch_param(entry)) {
             break;
         }
-        amxc_string_setf(&str, "notification == 'dm:object-changed' && contains('parameters.%s')", name);
+        amxc_string_setf(&str, "notification matches 'dm:object-(changed|added|removed)' && contains('parameters.%s')", name);
         path = amxs_sync_entry_get_regex_parent_path(entry, direction);
         when_str_empty(path, exit);
         amxc_string_appendf(&str, " && path matches '%s'", path);
@@ -519,12 +519,14 @@ static uint32_t amxs_sync_depth(amxs_sync_ctx_t* sync_ctx,
                                 amxs_sync_direction_t direction,
                                 amxc_string_t* path,
                                 uint32_t start) {
-    bool has_objects = false;
     uint32_t depth = start;
     uint32_t path_pos = amxc_string_text_length(path);
     const char* sync_path = NULL;
     amxb_bus_ctx_t* ctx = NULL;
     amxd_path_t rel_path;
+    char* part = NULL;
+    char* endptr = NULL;
+    amxd_object_type_t type = amxd_object_singleton;
 
     sync_entry = sync_entry == NULL? sync_ctx:sync_entry;
     ctx = (direction == amxs_sync_a_to_b)? sync_ctx->bus_ctx_a:sync_ctx->bus_ctx_b;
@@ -535,26 +537,33 @@ static uint32_t amxs_sync_depth(amxs_sync_ctx_t* sync_ctx,
     amxd_path_init(&rel_path, sync_path);
     amxc_string_appendf(path, "%s", sync_path);
     start += amxd_path_get_depth(&rel_path);
+
+    part = amxd_path_get_first(&rel_path, true);
+    if(strtoull(part, &endptr, 10) != 0) {
+        // if the relative path starts with a number then it is an instance
+        // decrease by 1 as the parent sync entry already added 1 for a template
+        start -= 1;
+    }
+    free(part);
     amxd_path_clean(&rel_path);
 
+    depth = start;
     amxc_llist_iterate(it, &sync_entry->entries) {
         uint32_t tree_depth = 0;
         amxs_sync_entry_t* entry = amxc_container_of(it, amxs_sync_entry_t, it);
         if(entry->type == amxs_sync_type_object) {
             tree_depth = amxs_sync_depth(sync_ctx, entry, direction, path, start);
-            has_objects = true;
             if(tree_depth > depth) {
                 depth = tree_depth;
             }
         }
     }
 
-    if(!has_objects) {
-        amxd_object_type_t type = amxd_object_singleton;
-        type = amxb_get_object_type(ctx, amxc_string_get(path, 0));
-        if(type != amxd_object_singleton) {
-            depth++;
-        }
+    // If the current entry in the sync hierarchy is a template object the instances must be
+    // monitored as well, so add 1 in the depth
+    type = amxb_get_object_type(ctx, amxc_string_get(path, 0));
+    if(type == amxd_object_template) {
+        depth++;
     }
 
     amxc_string_remove_at(path, path_pos, strlen(sync_path));
@@ -576,23 +585,22 @@ static amxs_status_t amxs_do_initial_sync(amxs_sync_ctx_t* ctx) {
     amxc_var_init(&data_b);
     amxc_string_init(&path, 64);
 
-    depth = amxs_sync_depth(ctx, NULL, amxs_sync_a_to_b, &path, 0);
     if((ctx->bus_ctx_a != NULL) && (ctx->bus_ctx_a->access != AMXB_PROTECTED)) {
         orig_access = ctx->bus_ctx_a->access;
         amxb_set_access(ctx->bus_ctx_a, AMXB_PROTECTED);
     }
-
+    depth = amxs_sync_depth(ctx, NULL, amxs_sync_a_to_b, &path, 0);
     ret = amxb_get(ctx->bus_ctx_a, ctx->a, depth, &data_a, 5);
     amxb_set_access(ctx->bus_ctx_a, orig_access);
     if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {
         when_failed(ret, exit);
     }
 
-    depth = amxs_sync_depth(ctx, NULL, amxs_sync_b_to_a, &path, 0);
     if((ctx->bus_ctx_b != NULL) && (ctx->bus_ctx_b->access != AMXB_PROTECTED)) {
         orig_access = ctx->bus_ctx_b->access;
         amxb_set_access(ctx->bus_ctx_b, AMXB_PROTECTED);
     }
+    depth = amxs_sync_depth(ctx, NULL, amxs_sync_b_to_a, &path, 0);
     ret = amxb_get(ctx->bus_ctx_b, ctx->b, depth, &data_b, 5);
     amxb_set_access(ctx->bus_ctx_b, orig_access);
     if((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {

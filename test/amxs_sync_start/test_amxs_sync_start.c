@@ -69,6 +69,8 @@
 
 #include <amxd/amxd_dm.h>
 
+#include <amxo/amxo.h>
+
 #include <amxs/amxs.h>
 
 #include <amxc/amxc_macros.h>
