@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.0 - 2024-01-19(21:26:12 +0000)
+
+### Changes
+
+- [ambiorix][libamxs]Reduce initial sync size to minimum depth for synchronization context
+- [ambiorix][synchronization]The synchronization library must also synchronize sub-objects when an instance is added
+
 ## Release v0.4.13 - 2024-01-10(11:19:55 +0000)
 
 ### Changes
