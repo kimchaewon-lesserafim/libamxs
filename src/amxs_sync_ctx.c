@@ -536,7 +536,7 @@ static uint32_t amxs_sync_depth(amxs_sync_ctx_t* sync_ctx,
 
     amxd_path_init(&rel_path, sync_path);
     amxc_string_appendf(path, "%s", sync_path);
-    start += amxd_path_get_depth(&rel_path);
+    start += (sync_entry == sync_ctx)? 0:amxd_path_get_depth(&rel_path);
 
     part = amxd_path_get_first(&rel_path, true);
     if(strtoull(part, &endptr, 10) != 0) {
@@ -580,34 +580,40 @@ static amxs_status_t amxs_do_initial_sync(amxs_sync_ctx_t* ctx) {
     uint32_t orig_access = AMXB_PROTECTED;
     uint32_t depth = 0;
     amxc_string_t path;
+    amxs_sync_direction_t direction = amxs_sync_entry_get_initial_direction(ctx);
+    bool bidirectional = amxs_sync_entry_is_bidirectional(ctx);
 
     amxc_var_init(&data_a);
     amxc_var_init(&data_b);
     amxc_string_init(&path, 64);
 
-    if((ctx->bus_ctx_a != NULL) && (ctx->bus_ctx_a->access != AMXB_PROTECTED)) {
-        orig_access = ctx->bus_ctx_a->access;
-        amxb_set_access(ctx->bus_ctx_a, AMXB_PROTECTED);
-    }
-    depth = amxs_sync_depth(ctx, NULL, amxs_sync_a_to_b, &path, 0);
-    ret = amxb_get(ctx->bus_ctx_a, ctx->a, depth, &data_a, 5);
-    amxb_set_access(ctx->bus_ctx_a, orig_access);
-    if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {
-        when_failed(ret, exit);
-    }
-
-    if((ctx->bus_ctx_b != NULL) && (ctx->bus_ctx_b->access != AMXB_PROTECTED)) {
-        orig_access = ctx->bus_ctx_b->access;
-        amxb_set_access(ctx->bus_ctx_b, AMXB_PROTECTED);
-    }
-    depth = amxs_sync_depth(ctx, NULL, amxs_sync_b_to_a, &path, 0);
-    ret = amxb_get(ctx->bus_ctx_b, ctx->b, depth, &data_b, 5);
-    amxb_set_access(ctx->bus_ctx_b, orig_access);
-    if((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {
-        when_failed(ret, exit);
+    if((direction == amxs_sync_a_to_b) || bidirectional) {
+        if((ctx->bus_ctx_a != NULL) && (ctx->bus_ctx_a->access != AMXB_PROTECTED)) {
+            orig_access = ctx->bus_ctx_a->access;
+            amxb_set_access(ctx->bus_ctx_a, AMXB_PROTECTED);
+        }
+        depth = amxs_sync_depth(ctx, NULL, amxs_sync_a_to_b, &path, 0);
+        ret = amxb_get(ctx->bus_ctx_a, ctx->a, depth, &data_a, 5);
+        amxb_set_access(ctx->bus_ctx_a, orig_access);
+        if((ctx->attributes & AMXS_SYNC_ONLY_B_TO_A) == 0) {
+            when_failed(ret, exit);
+        }
     }
 
-    status = amxs_initial_sync_entry(ctx, NULL, amxs_sync_invalid, GET_ARG(&data_a, "0"), GET_ARG(&data_b, "0"));
+    if((direction == amxs_sync_b_to_a) || bidirectional) {
+        if((ctx->bus_ctx_b != NULL) && (ctx->bus_ctx_b->access != AMXB_PROTECTED)) {
+            orig_access = ctx->bus_ctx_b->access;
+            amxb_set_access(ctx->bus_ctx_b, AMXB_PROTECTED);
+        }
+        depth = amxs_sync_depth(ctx, NULL, amxs_sync_b_to_a, &path, 0);
+        ret = amxb_get(ctx->bus_ctx_b, ctx->b, depth, &data_b, 5);
+        amxb_set_access(ctx->bus_ctx_b, orig_access);
+        if((ctx->attributes & AMXS_SYNC_ONLY_A_TO_B) == 0) {
+            when_failed(ret, exit);
+        }
+    }
+
+    status = amxs_initial_sync_entry(ctx, NULL, amxs_sync_invalid, GETI_ARG(&data_a, 0), GETI_ARG(&data_b, 0));
 
 exit:
     amxc_string_clean(&path);
