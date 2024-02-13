@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.1 - 2024-02-13(09:22:16 +0000)
+
+### Other
+
+- tr181-device crashes when using combination of proxy and parameter  synchronistation
+
 ## Release v0.5.0 - 2024-01-19(21:26:12 +0000)
 
 ### Changes
