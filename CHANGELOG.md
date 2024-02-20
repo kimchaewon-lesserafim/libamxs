@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.0 - 2024-02-20(17:35:27 +0000)
+
+### Fixes
+
+- Correct loop detection for object-changed events
+
 ## Release v0.5.1 - 2024-02-13(09:22:16 +0000)
 
 ### Other

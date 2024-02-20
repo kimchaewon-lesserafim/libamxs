@@ -1,3 +1,9 @@
+libamxs (0.6.0) unstable; urgency=medium
+
+  * Correct loop detection for object-changed events
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 20 Feb 2024 17:35:28 +0000
+
 libamxs (0.5.1) unstable; urgency=medium
 
   * tr181-device crashes when using combination of proxy and parameter  synchronistation
