@@ -694,6 +694,70 @@ void test_amxs_sync_copy_param_loop_prevention(UNUSED void** state) {
     amxc_var_clean(&data_b);
 }
 
+void test_amxs_sync_copy_param_loop_prevention_multi_instance(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+    handle_events();
+
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, false);
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_new_copy(&obj, "A_template.", "B_template.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_copy_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 4);
+
+    // Verify that both sides are equal
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, true);
+    check_parameter(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 2, true);
+
+    // Change A.1., B.2., A.2., then handle events
+    // A.1 should be equal to B.1
+    // A.2 and B.2 should be swapped
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 1234);
+    assert_int_equal(amxb_set(bus_ctx, "A.A_template.1.", &data_a, &data_a, 5), 0);
+
+    amxc_var_clean(&data_b);
+    amxc_var_set_type(&data_b, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_b, "param_B", 1234);
+    assert_int_equal(amxb_set(bus_ctx, "B.B_template.2.", &data_b, &data_b, 5), 0);
+
+    amxc_var_clean(&data_a);
+    amxc_var_set_type(&data_a, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_a, "param_A", 4321);
+    assert_int_equal(amxb_set(bus_ctx, "A.A_template.2.", &data_a, &data_a, 5), 0);
+
+    handle_events();
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+    assert_int_equal(amxb_get(bus_ctx, "A.A_template.", 1, &data_a, 5), 0);
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.", 1, &data_b, 5), 0);
+
+    assert_int_equal(GETP_UINT32(&data_a, "0.'A.A_template.1.'.param_A"), 1234);
+    assert_int_equal(GETP_UINT32(&data_b, "0.'B.B_template.1.'.param_B"), 1234);
+
+    assert_int_equal(GETP_UINT32(&data_a, "0.'A.A_template.2.'.param_A"), 1234);
+    assert_int_equal(GETP_UINT32(&data_b, "0.'B.B_template.2.'.param_B"), 4321);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}
+
 void test_amxs_sync_copy_param_read_only(UNUSED void** state) {
     amxs_sync_ctx_t* ctx = NULL;
     amxc_var_t data_a;

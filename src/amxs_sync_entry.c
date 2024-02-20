@@ -193,17 +193,12 @@ amxs_status_t amxs_sync_entry_init(amxs_sync_entry_t* entry,
     amxc_llist_init(&entry->subscriptions);
     amxc_var_init(&entry->a_to_b);
     amxc_var_init(&entry->b_to_a);
-    if(type == amxs_sync_type_object) {
-        amxc_var_set_type(&entry->a_to_b, AMXC_VAR_ID_HTABLE);
-        amxc_var_set_type(&entry->b_to_a, AMXC_VAR_ID_HTABLE);
-    } else {
-        amxc_var_set_type(&entry->a_to_b, AMXC_VAR_ID_LIST);
-        amxc_var_set_type(&entry->b_to_a, AMXC_VAR_ID_LIST);
-    }
     entry->local_dm_a = NULL;
     entry->local_dm_b = NULL;
 
     if(type == amxs_sync_type_ctx) {
+        amxc_var_set_type(&entry->a_to_b, AMXC_VAR_ID_HTABLE);
+        amxc_var_set_type(&entry->b_to_a, AMXC_VAR_ID_HTABLE);
         when_failed(amxp_sigmngr_new(&entry->sig_mngr), exit);
         amxp_sigmngr_add_signal(entry->sig_mngr, "sync:instance-added");
     }

@@ -70,18 +70,20 @@ extern "C"
    @defgroup amxs_sync_utils synchronization API Utility functions
  */
 
-bool amxs_sync_entry_remove_bidrection_object(amxs_sync_entry_t* entry,
+bool amxs_sync_entry_remove_bidrection_object(const amxs_sync_entry_t* entry,
                                               amxs_sync_direction_t direction,
                                               const char* path);
 
-bool amxs_sync_entry_check_bidrection_object(amxs_sync_entry_t* entry,
+bool amxs_sync_entry_check_bidrection_object(const amxs_sync_entry_t* entry,
                                              amxs_sync_direction_t direction,
                                              const char* path,
                                              const char* opposite_path);
 
-bool amxs_sync_entry_check_bidirectional_loop(amxs_sync_entry_t* entry,
+bool amxs_sync_entry_check_bidirectional_loop(const amxs_sync_entry_t* entry,
                                               amxs_sync_direction_t direction,
-                                              amxc_var_t* value);
+                                              amxc_var_t* value,
+                                              const char* path,
+                                              const char* opposite_path);
 
 bool amxs_sync_entry_is_bidirectional(const amxs_sync_entry_t* entry);
 

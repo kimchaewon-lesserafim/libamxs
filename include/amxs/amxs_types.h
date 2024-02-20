@@ -172,8 +172,8 @@ struct _amxs_sync_entry {
     amxb_bus_ctx_t* bus_ctx_b;            // Bus context for object B
     amxc_llist_t subscriptions;           // List of amxb subscriptions
     amxp_signal_mngr_t* sig_mngr;         // Signal manager only set on ctx entries to send/receive internal sync events
-    amxc_var_t a_to_b;                    // Linked list of values copied from A to B in a bidirectional sync parameter
-    amxc_var_t b_to_a;                    // Linked list of values copied from B to A in a bidirectional sync parameter
+    amxc_var_t a_to_b;                    // Htable of objects and parameters synced from A to B in case of a bidirectional sync
+    amxc_var_t b_to_a;                    // Htable of objects and parameters synced from B to A in case of a bidirectional sync
     amxd_dm_t* local_dm_a;                // Pointer to the local dm for object A, if available
     amxd_dm_t* local_dm_b;                // Pointer to the local dm for object B, if available
 };
