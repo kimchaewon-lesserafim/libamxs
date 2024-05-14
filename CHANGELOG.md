@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.1 - 2024-05-14(10:37:06 +0000)
+
+### Other
+
+- [Security][ambiorix]Some libraries are not compiled with Fortify-Source
+
 ## Release v0.6.0 - 2024-02-20(17:35:27 +0000)
 
 ### Fixes

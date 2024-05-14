@@ -1,3 +1,9 @@
+libamxs (0.6.1) unstable; urgency=medium
+
+  * [Security][ambiorix]Some libraries are not compiled with Fortify-Source
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 14 May 2024 10:37:06 +0000
+
 libamxs (0.6.0) unstable; urgency=medium
 
   * Correct loop detection for object-changed events
