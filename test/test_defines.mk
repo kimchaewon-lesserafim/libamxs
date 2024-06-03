@@ -15,7 +15,6 @@ CFLAGS += -Werror -Wall -Wextra -Wno-attributes \
 		  -fprofile-arcs -ftest-coverage \
 		  -fkeep-inline-functions -fkeep-static-functions \
 		  -Wno-format-nonliteral \
-		  -D_FORTIFY_SOURCE=2 -O2 \
 		  $(shell pkg-config --cflags cmocka)
 LDFLAGS += -fprofile-arcs -ftest-coverage \
            -fkeep-inline-functions -fkeep-static-functions \

@@ -29,7 +29,6 @@ CFLAGS += -Werror -Wall -Wextra \
           -Wformat=2 -Wshadow \
           -Wwrite-strings -Wredundant-decls  \
           -Wmissing-declarations -Wno-format-nonliteral \
-          -D_FORTIFY_SOURCE=2 -O2 \
           -fPIC -g3 $(addprefix -I ,$(INCDIRS))
 
 ifeq ($(CC_NAME),g++)
