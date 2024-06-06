@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.3 - 2024-06-06(20:30:47 +0000)
+
+### Fixes
+
+- [prpl] libamxs loopback detection issue on initial sync
+
 ## Release v0.6.2 - 2024-06-03(06:05:04 +0000)
 
 ## Release v0.6.1 - 2024-05-14(10:37:06 +0000)

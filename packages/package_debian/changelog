@@ -1,3 +1,9 @@
+libamxs (0.6.3) unstable; urgency=medium
+
+  * [prpl] libamxs loopback detection issue on initial sync
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 06 Jun 2024 20:30:47 +0000
+
 libamxs (0.6.2) unstable; urgency=medium
 
 
