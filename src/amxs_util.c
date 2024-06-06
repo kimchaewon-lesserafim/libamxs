@@ -108,6 +108,7 @@ bool amxs_sync_entry_check_bidrection_object(const amxs_sync_entry_t* entry,
     amxc_var_t* current_list = NULL;
     amxc_var_t* opposite = NULL;
     amxs_sync_ctx_t* ctx = amxs_sync_entry_get_ctx(entry);
+    amxc_var_t* current = NULL;
 
     amxd_path_init(&check_path, opposite_path);
 
@@ -120,14 +121,23 @@ bool amxs_sync_entry_check_bidrection_object(const amxs_sync_entry_t* entry,
     opposite_list = direction == amxs_sync_a_to_b ? &ctx->b_to_a : &ctx->a_to_b;
     current_list = direction == amxs_sync_a_to_b ? &ctx->a_to_b : &ctx->b_to_a;
     opposite = GET_ARG(opposite_list, path);
+    current = GET_ARG(current_list, opposite_path);
 
     when_true(amxd_path_is_instance_path(&check_path), exit);
+    when_true(entry->type == amxs_sync_type_ctx, exit);
 
     if(opposite != NULL) {
-        amxc_var_delete(&opposite);
+        amxc_var_set(uint32_t, opposite, GET_UINT32(opposite, NULL) - 1);
+        if(GET_UINT32(opposite, NULL) == 0) {
+            amxc_var_delete(&opposite);
+        }
         ret = true;
     } else {
-        amxc_var_add_key(bool, current_list, opposite_path, true);
+        if(current) {
+            amxc_var_set(uint32_t, current, GET_UINT32(current, NULL) + 1);
+        } else {
+            amxc_var_add_key(uint32_t, current_list, opposite_path, 1);
+        }
     }
 
 exit:
