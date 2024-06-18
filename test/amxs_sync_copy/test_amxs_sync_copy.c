@@ -407,6 +407,51 @@ void test_amxs_sync_copy_template_object(UNUSED void** state) {
     amxc_var_clean(&data_b);
 }
 
+void test_amxs_sync_copy_template_object_add_and_change_instance_non_batch(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxd_trans_t trans;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    handle_events();
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_ONLY_A_TO_B), 0);
+    assert_int_equal(amxs_sync_object_new_copy(&obj, "A_template.", "B_template.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, amxs_sync_param_copy_action_cb, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 2);
+
+    // Add template 3 for A and change the value of param_A in a separate event
+    // The newly created instance in B should have the updated value in param_B
+    amxd_trans_select_pathf(&trans, "A.A_template.");
+    amxd_trans_add_inst(&trans, 3, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+
+    amxd_trans_clean(&trans);
+    amxd_trans_select_pathf(&trans, "A.A_template.3.");
+    amxd_trans_set_value(uint32_t, &trans, "param_A", 666);
+    assert_int_equal(amxd_trans_apply(&trans, test_get_dm()), 0);
+
+    handle_events();
+
+    assert_int_equal(amxb_get(bus_ctx, "B.B_template.3.", 0, &data_b, 5), 0);
+    assert_int_equal(GETP_UINT32(&data_b, "0.'B.B_template.3.'.param_B"), 666);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+    amxd_trans_clean(&trans);
+}
+
 void test_amxs_sync_root_copy_template_object(UNUSED void** state) {
     amxs_sync_ctx_t* ctx = NULL;
     amxc_var_t data_a;

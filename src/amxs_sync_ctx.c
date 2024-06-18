@@ -89,6 +89,7 @@ static void amxs_callback(amxs_sync_direction_t direction,
     amxc_var_t trans_data;
     amxs_translation_cb_t trans_cb = batch ? amxs_sync_batch_param_copy_trans_cb : entry->translation_cb;
     amxs_action_cb_t action_cb = batch ? amxs_sync_param_copy_action_cb : entry->action_cb;
+    static bool recurse = false;
 
     amxc_var_init(&trans_data);
 
@@ -102,6 +103,25 @@ static void amxs_callback(amxs_sync_direction_t direction,
     if(action_cb != NULL) {
         status = action_cb(entry, direction, &trans_data, entry->priv);
         when_failed(status, exit);
+    }
+
+    /* Dequeue all items on the custom signal manager
+     * This ensures that events are handled after the action callback of the event
+     * which emitted these, but before any other externally received event.
+     * Not doing so can result in events being sent out of order, leading to incorrect situations.
+     *
+     * E.g. an instance-added event queues a param X = 0 event (done in case of non batch params)
+     * Then, an object-change event (which was already queued) changes X to 1
+     * The internal X = 0 event is then handled, overwriting the previous value, which is incorrect.
+     *
+     * Only do this at the top level to prevent the stack from growing very large in case of multiple events.
+     * Events from the custom signal manager also have amxs_callback as callback function, causing recursion
+     */
+    if(!recurse) {
+        recurse = true;
+        while(amxp_sigmngr_handle(amxs_sync_entry_get_signal_manager(entry)) == 0) {
+        }
+        recurse = false;
     }
 
 exit:
