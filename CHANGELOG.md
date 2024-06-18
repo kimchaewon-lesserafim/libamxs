@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.4 - 2024-06-18(09:26:13 +0000)
+
+### Fixes
+
+- Handle events from the amxs signal manager, if available, before other events
+
 ## Release v0.6.3 - 2024-06-06(20:30:47 +0000)
 
 ### Fixes

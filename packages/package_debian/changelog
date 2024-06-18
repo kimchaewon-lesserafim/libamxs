@@ -1,3 +1,9 @@
+libamxs (0.6.4) unstable; urgency=medium
+
+  * Handle events from the amxs signal manager, if available, before other events
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 18 Jun 2024 09:26:13 +0000
+
 libamxs (0.6.3) unstable; urgency=medium
 
   * [prpl] libamxs loopback detection issue on initial sync
