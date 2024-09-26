@@ -234,6 +234,16 @@ amxs_status_t amxs_sync_object_copy_action_cb(const amxs_sync_entry_t* entry,
                                               amxc_var_t* data,
                                               void* priv);
 
+amxs_status_t amxs_sync_empty_action_cb(const amxs_sync_entry_t* entry,
+                                        amxs_sync_direction_t direction,
+                                        amxc_var_t* data,
+                                        void* priv);
+
+amxs_status_t amxs_sync_empty_trans_cb(const amxs_sync_entry_t* entry,
+                                       amxs_sync_direction_t direction,
+                                       const amxc_var_t* input,
+                                       amxc_var_t* output,
+                                       void* priv);
 #ifdef __cplusplus
 }
 #endif

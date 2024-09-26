@@ -886,3 +886,18 @@ exit:
     amxc_var_clean(&ret);
     return status;
 }
+
+amxs_status_t amxs_sync_empty_action_cb(UNUSED const amxs_sync_entry_t* entry,
+                                        UNUSED amxs_sync_direction_t direction,
+                                        UNUSED amxc_var_t* data,
+                                        UNUSED void* priv) {
+    return amxs_status_ok;
+}
+
+amxs_status_t amxs_sync_empty_trans_cb(UNUSED const amxs_sync_entry_t* entry,
+                                       UNUSED amxs_sync_direction_t direction,
+                                       UNUSED const amxc_var_t* input,
+                                       UNUSED amxc_var_t* output,
+                                       UNUSED void* priv) {
+    return amxs_status_ok;
+}
