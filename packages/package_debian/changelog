@@ -1,3 +1,9 @@
+libamxs (0.7.0) unstable; urgency=medium
+
+  * Add empty translation and action callbacks
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 30 Sep 2024 09:32:41 +0000
+
 libamxs (0.6.4) unstable; urgency=medium
 
   * Handle events from the amxs signal manager, if available, before other events
