@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.7.1 - 2024-10-08(09:47:23 +0000)
+
+### Fixes
+
+- Loop detection can drop too much events due to initial sync
+
 ## Release v0.7.0 - 2024-09-30(09:32:40 +0000)
 
 ### New

@@ -1,3 +1,9 @@
+libamxs (0.7.1) unstable; urgency=medium
+
+  * Loop detection can drop too much events due to initial sync
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 08 Oct 2024 09:47:24 +0000
+
 libamxs (0.7.0) unstable; urgency=medium
 
   * Add empty translation and action callbacks
