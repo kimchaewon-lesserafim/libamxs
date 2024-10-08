@@ -7,6 +7,7 @@ object B {
     object B_template[] {
         uint32 param_B = 42;
         string flag = "BB";
+        uint32 identical_B = 1;
     }
 
     %read-only string param_B_ro = "I am RO";

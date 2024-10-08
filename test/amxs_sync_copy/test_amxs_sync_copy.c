@@ -299,7 +299,11 @@ static amxs_status_t param_action_cb(const amxs_sync_entry_t* sync_entry, amxs_s
     return amxs_sync_param_copy_action_cb(sync_entry, direction, data, priv);
 }
 
-static void get_latest_template_data(amxc_var_t* data, amxc_var_t** ptr, uint32_t template_nr, char name) {
+static void get_latest_template_data(amxc_var_t* data,
+                                     amxc_var_t** ptr,
+                                     uint32_t template_nr,
+                                     char name,
+                                     const char* p_name) {
     amxc_string_t new_flags_str;
 
     amxc_string_init(&new_flags_str, 0);
@@ -309,23 +313,42 @@ static void get_latest_template_data(amxc_var_t* data, amxc_var_t** ptr, uint32_
     amxc_string_setf(&new_flags_str, "%c.%c_template.%d.", name, name, template_nr);
     assert_int_equal(amxb_get(bus_ctx, amxc_string_get(&new_flags_str, 0), 0, data, 5), 0);
     amxc_string_prependf(&new_flags_str, "0.'");
-    amxc_string_appendf(&new_flags_str, "'.param_%c", name);
+    amxc_string_appendf(&new_flags_str, "'.%s_%c", p_name, name);
     *ptr = GETP_ARG(data, amxc_string_get(&new_flags_str, 0));
 
     amxc_string_clean(&new_flags_str);
 }
 
-static void check_parameter(amxc_var_t* data_a, amxc_var_t** ptr_a, char name_a, amxc_var_t* data_b, amxc_var_t** ptr_b, char name_b, uint32_t template_nr, bool ptrs_equal) {
+static void check_parameter_ext(amxc_var_t* data_a,
+                                amxc_var_t** ptr_a,
+                                char name_a,
+                                amxc_var_t* data_b,
+                                amxc_var_t** ptr_b,
+                                char name_b,
+                                uint32_t template_nr,
+                                bool ptrs_equal,
+                                const char* p_name) {
     int ret = 0;
 
-    get_latest_template_data(data_a, ptr_a, template_nr, name_a);
-    get_latest_template_data(data_b, ptr_b, template_nr, name_b);
+    get_latest_template_data(data_a, ptr_a, template_nr, name_a, p_name);
+    get_latest_template_data(data_b, ptr_b, template_nr, name_b, p_name);
     assert_int_equal(amxc_var_compare(*ptr_a, *ptr_b, &ret), 0);
     if(ptrs_equal) {
         assert_int_equal(ret, 0);
     } else {
         assert_int_not_equal(ret, 0);
     }
+}
+
+static void check_parameter(amxc_var_t* data_a,
+                            amxc_var_t** ptr_a,
+                            char name_a,
+                            amxc_var_t* data_b,
+                            amxc_var_t** ptr_b,
+                            char name_b,
+                            uint32_t template_nr,
+                            bool ptrs_equal) {
+    check_parameter_ext(data_a, ptr_a, name_a, data_b, ptr_b, name_b, template_nr, ptrs_equal, "param");
 }
 
 void test_amxs_sync_copy_template_object(UNUSED void** state) {
@@ -795,6 +818,63 @@ void test_amxs_sync_copy_param_loop_prevention_multi_instance(UNUSED void** stat
 
     assert_int_equal(GETP_UINT32(&data_a, "0.'A.A_template.2.'.param_A"), 1234);
     assert_int_equal(GETP_UINT32(&data_b, "0.'B.B_template.2.'.param_B"), 4321);
+
+    amxs_sync_ctx_stop_sync(ctx);
+    amxs_sync_ctx_delete(&ctx);
+
+    amxc_var_clean(&data_a);
+    amxc_var_clean(&data_b);
+}
+
+void test_amxs_sync_copy_param_loop_prevention_identical_init_values(UNUSED void** state) {
+    amxs_sync_ctx_t* ctx = NULL;
+    amxs_sync_object_t* obj = NULL;
+    amxc_var_t data_a;
+    amxc_var_t data_b;
+    amxc_var_t* ptr_a = NULL;
+    amxc_var_t* ptr_b = NULL;
+
+    amxc_var_init(&data_a);
+    amxc_var_init(&data_b);
+    handle_events();
+
+    check_parameter_ext(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, true, "identical");
+
+    assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_new_copy(&obj, "A_template.", "B_template.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_object_add_new_param(obj, "identical_A", "identical_B", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, amxs_sync_param_copy_action_cb, NULL), 0);
+    assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);
+    assert_int_equal(amxs_sync_ctx_start_sync(ctx), 0);
+    handle_events();
+    assert_int_equal(amxc_llist_size(&ctx->subscriptions), 4);
+
+    // Verify that both sides are equal
+    check_parameter_ext(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, true, "identical");
+    check_parameter_ext(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 2, true, "identical");
+
+    // Change B.1 and B.2
+    amxc_var_clean(&data_b);
+    amxc_var_set_type(&data_b, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_b, "identical_B", 2);
+    assert_int_equal(amxb_set(bus_ctx, "B.B_template.*.", &data_b, &data_b, 5), 0);
+
+    handle_events();
+
+    // A.1 and A.2 should follow
+    check_parameter_ext(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, true, "identical");
+    check_parameter_ext(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 2, true, "identical");
+
+    // Change B.1 and B.2 back to the initial value
+    amxc_var_clean(&data_b);
+    amxc_var_set_type(&data_b, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(uint32_t, &data_b, "identical_B", 1);
+    assert_int_equal(amxb_set(bus_ctx, "B.B_template.*.", &data_b, &data_b, 5), 0);
+
+    handle_events();
+
+    // A.1 and A.2 should follow
+    check_parameter_ext(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 1, true, "identical");
+    check_parameter_ext(&data_a, &ptr_a, 'A', &data_b, &ptr_b, 'B', 2, true, "identical");
 
     amxs_sync_ctx_stop_sync(ctx);
     amxs_sync_ctx_delete(&ctx);

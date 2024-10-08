@@ -72,6 +72,7 @@ int main(void) {
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_object_batch_check_direction, test_amxs_sync_setup, test_amxs_sync_teardown),
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_param_loop_prevention, test_amxs_sync_setup, test_amxs_sync_teardown),
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_param_loop_prevention_multi_instance, test_amxs_sync_setup, test_amxs_sync_teardown),
+        cmocka_unit_test_setup_teardown(test_amxs_sync_copy_param_loop_prevention_identical_init_values, test_amxs_sync_setup, test_amxs_sync_teardown),
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_param_read_only, test_amxs_sync_setup, test_amxs_sync_teardown),
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_instances, test_amxs_sync_setup, test_amxs_sync_teardown),
         cmocka_unit_test_setup_teardown(test_amxs_sync_copy_template_sub_object, test_amxs_sync_setup, test_amxs_sync_teardown),

@@ -175,6 +175,37 @@ exit:
     return ret;
 }
 
+static bool amxs_sync_entry_bidirectional_check_opposite_value(const amxs_sync_entry_t* entry,
+                                                               amxs_sync_direction_t direction,
+                                                               amxc_var_t* value,
+                                                               const char* opposite_path) {
+    bool ret = false;
+    int diff = 0;
+    amxb_bus_ctx_t* bus_ctx = NULL;
+    amxc_var_t* opposite_value = NULL;
+    amxs_sync_ctx_t* ctx = amxs_sync_entry_get_ctx(entry);
+    amxc_var_t data;
+    when_null(entry, exit);
+    when_null(ctx, exit);
+    when_null(value, exit);
+    when_str_empty(opposite_path, exit);
+    when_false(amxs_sync_entry_is_bidirectional(entry), exit);
+
+    bus_ctx = amxs_sync_ctx_get_opposite_bus_ctx(ctx, direction);
+    amxc_var_init(&data);
+    if((amxb_get(bus_ctx, opposite_path, 0, &data, 1) == 0)) {
+        opposite_value = GET_ARG(GETP_ARG(&data, "0.0"),
+                                 amxs_sync_entry_get_opposite_name(entry, direction));
+        if((amxc_var_compare(value, opposite_value, &diff) == 0) && (diff == 0)) {
+            ret = true;
+        }
+    }
+    amxc_var_clean(&data);
+
+exit:
+    return ret;
+}
+
 bool amxs_sync_entry_check_bidirectional_loop(const amxs_sync_entry_t* entry,
                                               amxs_sync_direction_t direction,
                                               amxc_var_t* value,
@@ -607,7 +638,8 @@ amxs_status_t amxs_sync_param_copy_trans_cb(const amxs_sync_entry_t* entry,
 
             // Handle loop prevention, returns true if this parameter is to be ignored
             if(strcmp(notification, "dm:object-added") != 0) {
-                if(amxs_sync_entry_check_bidirectional_loop(entry, direction, value, path, opposite_path)) {
+                if(((strcmp(notification, "sync:init-param") == 0) && amxs_sync_entry_bidirectional_check_opposite_value(entry, direction, value, opposite_path)) ||
+                   amxs_sync_entry_check_bidirectional_loop(entry, direction, value, path, opposite_path)) {
                     continue;
                 }
             }
@@ -689,7 +721,8 @@ amxs_status_t amxs_sync_batch_param_copy_trans_cb(const amxs_sync_entry_t* entry
 
         // Handle loop prevention, returns true if this parameter is to be ignored
         if(strcmp(notification, "dm:object-added") != 0) {
-            if(amxs_sync_entry_check_bidirectional_loop(child, direction, value, path, opposite_path)) {
+            if(((strcmp(notification, "sync:init-batch-param") == 0) && amxs_sync_entry_bidirectional_check_opposite_value(child, direction, value, opposite_path)) ||
+               amxs_sync_entry_check_bidirectional_loop(child, direction, value, path, opposite_path)) {
                 continue;
             }
         }
