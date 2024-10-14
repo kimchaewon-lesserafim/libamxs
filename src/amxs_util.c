@@ -883,6 +883,7 @@ amxs_status_t amxs_sync_object_copy_action_cb(const amxs_sync_entry_t* entry,
     uint32_t index = GET_UINT32(data, "index");
     amxb_bus_ctx_t* bus_ctx = NULL;
     amxc_var_t ret;
+    amxd_dm_t* dm = NULL;
 
     amxc_var_init(&ret);
 
@@ -892,26 +893,69 @@ amxs_status_t amxs_sync_object_copy_action_cb(const amxs_sync_entry_t* entry,
     bus_ctx = amxs_sync_ctx_get_opposite_bus_ctx(amxs_sync_entry_get_ctx(entry), direction);
     when_null(bus_ctx, exit);
 
+    dm = amxs_sync_ctx_get_opposite_dm(amxs_sync_entry_get_ctx(entry), direction);
+
     if((strcmp(notification, "dm:instance-added") == 0) ||
        (strcmp(notification, "sync:init-object") == 0)) {
         amxc_var_t* params = GET_ARG(data, "parameters");
-        amxc_string_t str;
-        amxc_string_init(&str, 0);
-        amxc_string_setf(&str, "%s%u.", path, index);
-        if((amxb_get(bus_ctx, amxc_string_get(&str, 0), 0, &ret, 5) == 0) &&
-           (GETP_ARG(&ret, "0.0") != NULL)) {
-            if(amxb_set(bus_ctx, amxc_string_get(&str, 0), params, &ret, 5) == 0) {
+        if(dm != NULL) {
+            amxd_trans_t trans;
+            amxd_object_t* instance = amxd_dm_findf(dm, "%s%u", path, index);
+
+            amxd_trans_init(&trans);
+            amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+            if(instance != NULL) {
+                amxd_trans_select_object(&trans, instance);
+            } else {
+                amxd_trans_select_pathf(&trans, "%s", path);
+                amxd_trans_add_inst(&trans, index, NULL);
+            }
+
+            amxc_var_for_each(var, params) {
+                amxd_trans_set_param(&trans, amxc_var_key(var), var);
+            }
+
+            if(amxd_trans_apply(&trans, dm) == amxd_status_ok) {
                 status = amxs_status_ok;
             }
+
+            amxd_trans_clean(&trans);
         } else {
-            if(amxb_add(bus_ctx, path, index, NULL, params, &ret, 5) == 0) {
+            amxc_string_t str;
+            amxc_string_init(&str, 0);
+            amxc_string_setf(&str, "%s%u.", path, index);
+
+            if((amxb_get(bus_ctx, amxc_string_get(&str, 0), 0, &ret, 5) == 0) &&
+               (GETP_ARG(&ret, "0.0") != NULL)) {
+                if(amxb_set(bus_ctx, amxc_string_get(&str, 0), params, &ret, 5) == 0) {
+                    status = amxs_status_ok;
+                }
+            } else {
+                if(amxb_add(bus_ctx, path, index, NULL, params, &ret, 5) == 0) {
+                    status = amxs_status_ok;
+                }
+            }
+            amxc_string_clean(&str);
+        }
+    } else {
+        if(dm != NULL) {
+            amxd_trans_t trans;
+
+            amxd_trans_init(&trans);
+            amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+            amxd_trans_select_pathf(&trans, "%s", path);
+            amxd_trans_del_inst(&trans, index, NULL);
+
+            if(amxd_trans_apply(&trans, dm) == amxd_status_ok) {
                 status = amxs_status_ok;
             }
-        }
-        amxc_string_clean(&str);
-    } else {
-        if(amxb_del(bus_ctx, path, index, NULL, &ret, 5) == 0) {
-            status = amxs_status_ok;
+
+            amxd_trans_clean(&trans);
+        } else {
+            if(amxb_del(bus_ctx, path, index, NULL, &ret, 5) == 0) {
+                status = amxs_status_ok;
+            }
         }
     }
 

@@ -86,6 +86,15 @@ static void handle_events(void) {
     }
 }
 
+int test_amxs_sync_setup_ro(UNUSED void** state) {
+    assert_int_equal(test_register_dummy_be(), 0);
+    assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
+    assert_int_equal(test_load_dummy_remote("a.odl"), 0);
+    assert_int_equal(test_load_dummy_remote("b_ro.odl"), 0);
+
+    return 0;
+}
+
 int test_amxs_sync_setup(UNUSED void** state) {
     assert_int_equal(test_register_dummy_be(), 0);
     assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
@@ -370,6 +379,7 @@ void test_amxs_sync_copy_template_object(UNUSED void** state) {
     /* Start syncing param_A and param_B */
     handle_events();
     assert_int_equal(amxs_sync_ctx_new(&ctx, "A.", "B.", AMXS_SYNC_DEFAULT), 0);
+    assert_int_equal(amxs_sync_ctx_set_local_dm(ctx, NULL, test_get_dm()), 0);
     assert_int_equal(amxs_sync_object_new_copy(&obj, "A_template.", "B_template.", AMXS_SYNC_DEFAULT), 0);
     assert_int_equal(amxs_sync_object_add_new_param(obj, "param_A", "param_B", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, param_action_cb, ctx), 0);
     assert_int_equal(amxs_sync_ctx_add_object(ctx, obj), 0);

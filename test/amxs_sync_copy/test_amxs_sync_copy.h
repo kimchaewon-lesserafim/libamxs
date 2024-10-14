@@ -56,6 +56,7 @@
 #define __TEST_AMXS_SYNC_COPY_H__
 
 int test_amxs_sync_setup(void** state);
+int test_amxs_sync_setup_ro(void** state);
 int test_amxs_sync_teardown(void** state);
 void test_amxs_sync_copy_param(void** state);
 void test_amxs_sync_copy_same_param(void** state);
