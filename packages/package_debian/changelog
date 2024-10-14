@@ -1,3 +1,9 @@
+libamxs (0.8.0) unstable; urgency=medium
+
+  * Add support for read-only objects in a local datamodel
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 14 Oct 2024 15:45:45 +0000
+
 libamxs (0.7.1) unstable; urgency=medium
 
   * Loop detection can drop too much events due to initial sync

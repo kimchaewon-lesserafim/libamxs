@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.8.0 - 2024-10-14(15:45:44 +0000)
+
+### New
+
+- Add support for read-only objects in a local datamodel
+
 ## Release v0.7.1 - 2024-10-08(09:47:23 +0000)
 
 ### Fixes
