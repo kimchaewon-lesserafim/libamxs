@@ -42,7 +42,7 @@ else
 endif
 
 LDFLAGS += $(STAGING_LIBDIR) -shared -fPIC
-LDFLAGS += -lamxc -lamxp -lamxb -ldl
+LDFLAGS += -lamxc -lamxp -lamxb -lamxd -ldl
 
 # targets
 all: $(TARGET_SO) $(TARGET_A)
