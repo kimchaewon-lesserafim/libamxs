@@ -65,9 +65,11 @@ extern "C"
 #include <amxs/amxs_sync_object.h>
 #include <amxs/amxs_sync_param.h>
 #include <amxs/amxs_util.h>
+#include <amxs/amxs_resolve.h>
 
 /**
    @defgroup amxs_sync Object synchronization API
+   @defgroup amxs_resolve Object path resolving API
  */
 
 #ifdef __cplusplus
