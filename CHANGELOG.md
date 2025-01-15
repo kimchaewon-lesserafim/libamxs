@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.0 - 2025-01-15(10:15:22 +0000)
+
+### New
+
+- [Amxs] Add API to monitor search path subscriptions on the client side
+
+### Other
+
+- adapt synt to prpl-foundation
+
 ## Release v0.8.1 - 2024-10-16(13:10:18 +0000)
 
 ## Release v0.8.0 - 2024-10-14(15:45:44 +0000)

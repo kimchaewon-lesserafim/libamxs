@@ -1,3 +1,10 @@
+libamxs (0.9.0) unstable; urgency=medium
+
+  * [Amxs] Add API to monitor search path subscriptions on the client side
+  * adapt synt to prpl-foundation
+
+ -- SAH bot <sahbot@softathome.com>  Wed, 15 Jan 2025 10:15:22 +0000
+
 libamxs (0.8.1) unstable; urgency=medium
 
 
