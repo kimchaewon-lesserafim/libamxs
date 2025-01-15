@@ -71,8 +71,10 @@ extern "C"
    @defgroup amxs_sync_type synchronization API types
  */
 
+#include <amxc/amxc.h>
 #include <amxp/amxp_signal.h>
 #include <amxp/amxp_slot.h>
+#include <amxp/amxp_expression.h>
 #include <amxd/amxd_types.h>
 #include <amxb/amxb.h>
 
@@ -92,6 +94,7 @@ typedef enum _amxs_status {
     amxs_status_invalid_type,
     amxs_status_object_not_found,
     amxs_status_subscription_failed,
+    amxs_status_out_of_mem,
     amxs_status_last
 } amxs_status_t;
 
@@ -157,6 +160,30 @@ typedef amxs_status_t (* amxs_action_cb_t)(const amxs_sync_entry_t* entry,
                                            amxs_sync_direction_t direction,
                                            amxc_var_t* data,
                                            void* priv);
+/**
+   @ingroup amxs_sync_type
+   @brief
+   Definition of the resolve callback function.
+
+   This callback function will be called when an object path starts or stops matching the
+   given search path given via @ref amxs_resolve_ctx_new
+
+   @param path Object path which started or stopped matching the given search path
+   @param match Boolean indicating whether the object path is matching the search path or not
+   @param priv Pointer to private data which is passed when starting the resolve
+ */
+typedef void (* amxs_resolve_fn_t) (const char* const path, bool match, void* const priv);
+
+typedef struct _amxs_resolve_ctx_t {
+    amxp_expr_t expr;        // The expression used in the search path
+    amxc_var_t current_data; // The local data against which the expression will be evaluated
+    amxc_var_t matches;      // Hashtable of currently matching object paths
+    amxs_sync_ctx_t* ctx;    // Object synchronization context
+    amxs_sync_object_t* obj; // Synchronization object to which the expression fields will be added
+    amxs_resolve_fn_t cb;    // User callback function
+    void* priv;              // User private data
+    uint32_t depth;          // Depth of the path to be resolved
+} amxs_resolve_ctx_t;
 
 struct _amxs_sync_entry {
     amxc_llist_it_t it;                   // Linked list iterator, it.list points to the parent object or context
