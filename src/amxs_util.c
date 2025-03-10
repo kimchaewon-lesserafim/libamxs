@@ -475,11 +475,11 @@ char* amxs_sync_entry_get_opposite_path(const amxs_sync_entry_t* const entry,
     amxd_path_t path;
     const amxs_sync_entry_t* tmp = entry;
 
-    when_null(entry, exit);
-    when_str_empty(old_path, exit);
-
     amxd_path_init(&path, old_path);
     amxc_string_init(&path_str, 0);
+
+    when_null(entry, exit);
+    when_str_empty(old_path, exit);
 
     while(amxd_path_get_depth(&path) != 0 && tmp != NULL) {
         when_false(amxs_sync_entry_build_opposite_path_entry(tmp, direction, &path, &path_str) == 0, exit);
