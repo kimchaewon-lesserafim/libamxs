@@ -513,8 +513,8 @@ char* amxs_sync_entry_get_regex_path(const amxs_sync_entry_t* const entry,
     const amxs_sync_entry_t* tmp = entry;
     amxc_string_t str;
 
-    when_null(entry, exit);
     amxc_string_init(&str, 0);
+    when_null(entry, exit);
     amxc_string_set(&str, "$");
 
     while(tmp != NULL) {
