@@ -468,9 +468,8 @@ static amxs_status_t amxs_initial_sync_entry(amxs_sync_entry_t* entry,
     const char* name = NULL;
     amxc_string_t object;
 
-    when_null(data, exit);
-
     amxc_string_init(&object, 0);
+    when_null(data, exit);
 
     name = amxs_sync_entry_get_name(entry, direction);
     if(direction != parent_direction) {
